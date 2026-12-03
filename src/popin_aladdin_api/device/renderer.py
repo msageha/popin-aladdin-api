@@ -291,8 +291,6 @@ class RendererClient:
             raise error(
                 f"cannot reach popIn Aladdin at {err.request.url}: {err}"
             ) from err
-        except httpx.InvalidURL as err:
-            raise AladdinError(f"invalid URL in device description: {url!r}") from err
         except httpx.HTTPError as err:
             raise AladdinConnectionError(
                 f"cannot reach popIn Aladdin at {url}: {err}"
@@ -363,7 +361,7 @@ class RendererClient:
         return _bool(result, name="CurrentMute")
 
     async def status(self) -> RendererStatus:
-        # 未取得の device description を各呼び出しが並行に取りに行かないよう、先に取得しておく。
+        # 先に device description を取得する。見つからないときに、各呼び出しが順にポートを探し直さないため。
         await self.discover()
         tasks = (
             transport := asyncio.create_task(self.transport_info()),
