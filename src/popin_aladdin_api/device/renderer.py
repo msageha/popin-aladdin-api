@@ -116,7 +116,8 @@ class RendererClient:
             raise AladdinError(
                 f"device description at {url} returned HTTP {response.status_code}"
             )
-        return parse_device_description(response.text, base_url=url)
+        # 相対 controlURL の基準は、redirect を辿った後に description を返した URL (UPnP Device Architecture)
+        return parse_device_description(response.text, base_url=str(response.url))
 
     async def _find_description(self) -> tuple[str, DeviceDescription]:
         # 1024 個の要求を HTTP client の接続プール (同時接続の上限付き) に並べると、拒否されるポートの
