@@ -36,7 +36,7 @@ flowchart LR
         main -.-> settings[settings.py]
     end
 
-    renderer -- "HTTP 1481 (SOAP)" --> dev[(popIn Aladdin)]
+    renderer -- "HTTP 1024〜2047 (SOAP)" --> dev[(popIn Aladdin)]
     remote -- "TCP 30913 / UDP 16735・16750・8100" --> dev
     dev -. "UDP 16751 (コマンドの応答)" .-> remote
 ```
@@ -79,6 +79,7 @@ flowchart LR
 
 - API サーバーは本番と同じコマンドで起動し、fake の接続先だけを環境変数で渡します。
 - fake は [プロトコルの詳細](protocol.md) の各ポートを受け付け、届いた操作を記録します。
+- `UPNP_PORT` を省いたときのポートの探索は、fake が 1024〜2047 番で待ち受けて確かめます。API サーバーはこの範囲をすべて探すので、これらのテストは同じホストの中で (xdist の worker や別の pytest の実行を跨いで) 1 つずつ走ります。
 - どんな入力でも成り立つべき契約 (文字列がそのままデバイスに届く、範囲外の値を拒否する等) は、Hypothesis で入力を生成して確かめます。
 - coverage は API サーバーの subprocess も計測します。その計測が欠けると `mise run test` は失敗します。
 

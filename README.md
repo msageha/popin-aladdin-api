@@ -58,7 +58,7 @@ mise run dev
 | 変数                     | 既定値  | 説明                                                        |
 | ------------------------ | ------- | ----------------------------------------------------------- |
 | `POPIN_ALADDIN_HOST`     | (必須)  | デバイスの URL またはホスト名 / IP (ポートは含めない)       |
-| `UPNP_PORT`              | `1481`  | UPnP/DLNA MediaRenderer のポート                            |
+| `UPNP_PORT`              | (自動)  | UPnP/DLNA MediaRenderer のポート (下記)                     |
 | `DESCRIPTION_PATH`       | `/`     | UPnP device description のパス                              |
 | `CONTROL_TCP_PORT`       | `30913` | 制御用 TCP (ライト・文字入力・音声・アプリ起動・情報の照会) |
 | `CONTROL_UDP_PORT`       | `16735` | キー入力の UDP                                              |
@@ -66,6 +66,8 @@ mise run dev
 | `CONTROL_REPLY_UDP_PORT` | `16751` | コマンドの応答をこのサーバーが受け取る UDP ポート           |
 | `DISCOVERY_UDP_PORT`     | `8100`  | デバイスの発見でブロードキャストを送るポート                |
 | `TIMEOUT`                | `10`    | デバイスへの各リクエストのタイムアウト (秒)                 |
+
+MediaRenderer のポートはデバイスが起動のたびに 1024〜2047 番から選ぶので、`UPNP_PORT` を省くと、この範囲から device description を返すポートを探し、接続を拒否されたら探し直します。探す間はほかの操作も待ちます。`UPNP_PORT` を指定すると、そのポートだけを使います。
 
 デバイスへは proxy の設定 (`HTTP_PROXY` 等) を使わずに直接つなぎます。
 

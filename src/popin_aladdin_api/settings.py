@@ -11,7 +11,13 @@ class Settings(BaseSettings):
         min_length=1,
         description="デバイスの URL またはホスト名 / IP。ポートは各 *_PORT で指定する",
     )
-    upnp_port: int = Field(default=1481, description="UPnP/DLNA MediaRenderer のポート")
+    upnp_port: int | None = Field(
+        default=None,
+        description=(
+            "UPnP/DLNA MediaRenderer のポート。省略すると、デバイスが起動のたびに選ぶ"
+            " 1024〜2047 番から探し、ポートが変わったら探し直す"
+        ),
+    )
     description_path: str = Field(
         default="/", description="UPnP device description のパス"
     )

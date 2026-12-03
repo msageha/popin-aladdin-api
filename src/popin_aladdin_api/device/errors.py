@@ -14,6 +14,10 @@ class AladdinConnectionError(AladdinError):
     """デバイスにネットワーク的に到達できない (接続拒否・タイムアウト・送信失敗)。"""
 
 
+class AladdinNotConnectedError(AladdinConnectionError):
+    """TCP の接続ができず、要求がデバイスに届いていない。送り直しても操作は二重に実行されない。"""
+
+
 class AladdinSoapError(AladdinError):
     """デバイスが SOAP fault を返した。"""
 
