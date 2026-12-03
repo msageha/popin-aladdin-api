@@ -6,6 +6,7 @@ UDP のキー入力・JSON コマンド・発見) を localhost の空きポー�
 API サーバーは実機に対するのと同じ経路で動く。
 """
 
+import errno
 import json
 import os
 import re
@@ -54,6 +55,8 @@ _FRAME_HEADER = struct.Struct("<IBB")
 # docs/protocol.md「独自プロトコル」の発見の要求。
 _DISCOVERY_REQUEST = (b"aladdin" + bytes([0x14])).ljust(1024, b"\0")
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
+# MediaRenderer (Platinum) が起動のたびにポートを選ぶ範囲 (docs/protocol.md「UPnP/DLNA MediaRenderer」)。
+_PLATINUM_PORTS = range(1024, 2048)
 
 # TCP のフレーム種別と JSON 種別 (docs/protocol.md「独自プロトコル」)。
 HEARTBEAT = (0, 0)
@@ -78,6 +81,8 @@ class HttpReply(NamedTuple):
     status: int
     body: bytes
     content_type: str = 'text/xml; charset="utf-8"'
+    # redirect の応答の Location。
+    location: str | None = None
 
 
 def soap_fault(*, error_code: str, description: str) -> HttpReply:
@@ -246,6 +251,10 @@ class FakeAladdin:
     API サーバーの応答受信ポート (`reply_port`) へ送る。発見の要求には、要求の宛先 address を記録して
     127.0.0.1 から応答する。どの制御面でも、届いたが docs/protocol.md の形式として解釈できないものは記録し、
     記録を読むときに失敗にする (送られなかったものと区別するため)。
+
+    `platinum_port` を指定すると、UPnP は実機と同じく _PLATINUM_PORTS の空きポートで待ち受け、
+    `api_env` は UPNP_PORT を省いて API サーバーにポートを探させる。
+    `restart_upnp`・`stop_upnp` は `with` の中で呼ぶ (待ち受けを始める前のサーバーを止めると戻らない)。
     """
 
     def __init__(
@@ -254,6 +263,7 @@ class FakeAladdin:
         description_path: str = "/",
         relative_control_urls: bool = False,
         services: Collection[str] = tuple(_SERVICE_TYPES),
+        platinum_port: bool = False,
     ) -> None:
         # 記録を足したら notify_all し、記録を待つ側を起こす。
         self._lock = threading.Condition()
@@ -271,8 +281,9 @@ class FakeAladdin:
         self._loopback = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._loopback.bind(("127.0.0.1", 0))
         self._init_state()
+        self._platinum_port = platinum_port
         self._servers: list[socketserver.BaseServer] = [
-            _HTTPServer(("127.0.0.1", 0), self._http_handler()),
+            self._bind_upnp(previous_port=None),
             _TCPServer(("127.0.0.1", 0), self._tcp_handler()),
             socketserver.UDPServer(("127.0.0.1", 0), self._key_handler()),
             socketserver.UDPServer(("127.0.0.1", 0), self._command_handler()),
@@ -315,18 +326,38 @@ class FakeAladdin:
 
     def __enter__(self) -> Self:
         for server in self._servers:
-            # shutdown() は serve_forever が次に poll するまで待つ。既定の 0.5 秒だと、5 つのサーバーの
-            # 停止だけで 2 秒近くかかる。
-            threading.Thread(
-                target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
-            ).start()
+            _serve(server)
         return self
 
     def __exit__(self, *exc_info: object) -> None:
         for server in self._servers:
-            server.shutdown()
-            server.server_close()
+            _close(server)
         self._loopback.close()
+
+    def restart_upnp(self) -> None:
+        """MediaRenderer の起動し直しを模し、UPnP を _PLATINUM_PORTS の別の空きポートで待ち受け直す。"""
+        assert self._platinum_port, "only a fake with platinum_port changes its port"
+        _close(self._servers[0])
+        self._servers[0] = self._bind_upnp(previous_port=self.upnp_port)
+        self.upnp_port = _port(self._servers[0])
+        _serve(self._servers[0])
+
+    def stop_upnp(self) -> None:
+        """UPnP の待ち受けを止める。以後の接続は拒否される。"""
+        _close(self._servers[0])
+
+    def _bind_upnp(self, *, previous_port: int | None) -> _HTTPServer:
+        if not self._platinum_port:
+            return _HTTPServer(("127.0.0.1", 0), self._http_handler())
+        for port in _PLATINUM_PORTS:
+            if port == previous_port:
+                continue
+            try:
+                return _HTTPServer(("127.0.0.1", port), self._http_handler())
+            except OSError as err:
+                if err.errno != errno.EADDRINUSE:
+                    raise
+        raise RuntimeError(f"no free port in {_PLATINUM_PORTS}")
 
     def reset(self) -> None:
         """登録した応答と記録を初期状態に戻す。device description の内容は変えない。"""
@@ -335,9 +366,9 @@ class FakeAladdin:
 
     def api_env(self) -> dict[str, str]:
         """この fake に接続する API サーバーの環境変数。"""
-        return {
+        upnp_port = {} if self._platinum_port else {"UPNP_PORT": str(self.upnp_port)}
+        return upnp_port | {
             "POPIN_ALADDIN_HOST": API_HOST,
-            "UPNP_PORT": str(self.upnp_port),
             "DESCRIPTION_PATH": self.description_path,
             "CONTROL_TCP_PORT": str(self.tcp_port),
             "CONTROL_UDP_PORT": str(self.key_port),
@@ -580,6 +611,8 @@ class FakeAladdin:
             def _reply(self, reply: HttpReply) -> None:
                 self.send_response(reply.status)
                 self.send_header("Content-Type", reply.content_type)
+                if reply.location is not None:
+                    self.send_header("Location", reply.location)
                 self.send_header("Content-Length", str(len(reply.body)))
                 self.end_headers()
                 self.wfile.write(reply.body)
@@ -736,6 +769,20 @@ class FakeAladdin:
                     )
 
         return Handler
+
+
+def _serve(server: socketserver.BaseServer) -> None:
+    # shutdown() は serve_forever が次に poll するまで待つ。既定の 0.5 秒だと、5 つのサーバーの
+    # 停止だけで 2 秒近くかかる。
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
+
+
+def _close(server: socketserver.BaseServer) -> None:
+    # 止めたサーバーにもう一度呼んでもよい (shutdown は止まったことを確かめて戻る)。
+    server.shutdown()
+    server.server_close()
 
 
 def _port(server: socketserver.BaseServer) -> int:

@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import socket
 from collections.abc import Mapping
+from http import HTTPStatus
 from typing import Any, Self
 from urllib.parse import urljoin
 
@@ -255,7 +256,14 @@ class RendererClient:
                 "SOAPACTION": f'"{target.service_type}#{action}"',
             },
         )
-        return parse_response(response.text, action=action)
+        if response.is_success:
+            return parse_response(response.text, action=action)
+        if response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR:
+            # SOAP 1.1 と UPnP は fault を HTTP 500 で返す。fault なら AladdinSoapError が上がる
+            parse_response(response.text, action=action)
+        raise AladdinError(
+            f"{action}: {response.url} returned HTTP {response.status_code}"
+        )
 
     async def _request(
         self,

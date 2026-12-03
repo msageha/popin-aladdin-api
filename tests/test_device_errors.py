@@ -75,6 +75,35 @@ def test_reply_that_is_not_soap_is_502(*, stack: Stack, reply: HttpReply) -> Non
     assert stack.api.get("/api/transport").status_code == 502
 
 
+_TRANSPORT_INFO_RESPONSE = (
+    b'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
+    b'<u:GetTransportInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">'
+    b"<CurrentTransportState>PLAYING</CurrentTransportState>"
+    b"</u:GetTransportInfoResponse></s:Body></s:Envelope>"
+)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        HttpReply(404, b"", "text/html"),
+        HttpReply(500, _TRANSPORT_INFO_RESPONSE),
+        HttpReply(307, _TRANSPORT_INFO_RESPONSE),
+    ],
+    ids=["client-error-without-body", "server-error-with-response", "redirect"],
+)
+def test_reply_with_non_success_status_and_no_soap_fault_is_502_with_its_status(
+    *, stack: Stack, reply: HttpReply
+) -> None:
+    stack.device.reset()
+    stack.device.soap_replies["GetTransportInfo"] = reply
+
+    response = stack.api.get("/api/transport")
+
+    assert response.status_code == 502
+    assert f"HTTP {reply.status}" in response.json()["detail"]
+
+
 def test_reply_that_is_not_soap_is_502_even_when_the_output_is_unused(
     stack: Stack,
 ) -> None:
@@ -169,6 +198,21 @@ def test_description_at_configured_path_resolves_relative_control_urls(
     assert transport.status_code == 200
     assert volume.status_code == 200
     assert stack.device.actions == ["GetTransportInfo", "GetVolume"]
+
+
+def test_redirected_device_description_resolves_control_urls_against_final_url(
+    tmp_path: Path,
+) -> None:
+    with FakeAladdin() as redirecting, FakeAladdin() as device:
+        redirecting.description_reply = HttpReply(
+            307, b"", location=f"http://127.0.0.1:{device.upnp_port}/"
+        )
+        with run_api(redirecting.api_env(), log_path=tmp_path / "uvicorn.log") as api:
+            response = api.get("/api/transport")
+
+    assert response.status_code == 200
+    assert device.actions == ["GetTransportInfo"]
+    assert redirecting.soap_calls == []
 
 
 def test_operation_on_service_the_device_lacks_is_502(tmp_path: Path) -> None:
