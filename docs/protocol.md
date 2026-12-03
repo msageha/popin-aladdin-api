@@ -7,7 +7,7 @@ popIn Aladdin は、標準の UPnP/DLNA と独自のプロトコルの 2 系統�
 flowchart LR
     api[この API サーバー]
     subgraph dev [popIn Aladdin]
-        upnp[UPnP/DLNA<br/>HTTP 1481]
+        upnp[UPnP/DLNA<br/>HTTP 1024〜2047]
         tcp[独自 TCP<br/>30913]
         key[キー入力 UDP<br/>16735]
         cmd[コマンド UDP<br/>16750]
@@ -20,13 +20,13 @@ flowchart LR
     api -- "ブロードキャスト (UDP 8100)" --> dev
 ```
 
-| ポート    | 系統                    | 用途                                                       | エンドポイント                                                                                                      |
-| --------- | ----------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| TCP 1481  | UPnP/DLNA MediaRenderer | 再生状態・音量・キャスト                                   | `/status` `/play` `/volume` `/cast` `/soap` 等                                                                      |
-| TCP 30913 | popIn 独自              | ライト・文字入力・音声コマンド・deeplink・情報の照会・ping | `/light` `/keyboard` `/voice` `/deeplink` `/remote/version` `/remote/album` `/remote/apps/{package}` `/remote/ping` |
-| UDP 16735 | XGIMI GMSDK             | リモコンのキー入力                                         | `/key`                                                                                                              |
-| UDP 16750 | XGIMI GMSDK             | スクリーンショット・メモリ解放・実行時情報・電源断         | `/capture` `/memory/free` `/remote/device` `/power/off`                                                             |
-| UDP 8100  | 発見                    | LAN 内のデバイスの発見                                     | `/discover`                                                                                                         |
+| ポート         | 系統                    | 用途                                                       | エンドポイント                                                                                                      |
+| -------------- | ----------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| TCP 1024〜2047 | UPnP/DLNA MediaRenderer | 再生状態・音量・キャスト                                   | `/status` `/play` `/volume` `/cast` `/soap` 等                                                                      |
+| TCP 30913      | popIn 独自              | ライト・文字入力・音声コマンド・deeplink・情報の照会・ping | `/light` `/keyboard` `/voice` `/deeplink` `/remote/version` `/remote/album` `/remote/apps/{package}` `/remote/ping` |
+| UDP 16735      | XGIMI GMSDK             | リモコンのキー入力                                         | `/key`                                                                                                              |
+| UDP 16750      | XGIMI GMSDK             | スクリーンショット・メモリ解放・実行時情報・電源断         | `/capture` `/memory/free` `/remote/device` `/power/off`                                                             |
+| UDP 8100       | 発見                    | LAN 内のデバイスの発見                                     | `/discover`                                                                                                         |
 
 エンドポイントは `/api` を省いて書きます。ポートは設定で変えられます (README「設定」)。
 独自プロトコルは、公式スマートフォンアプリ Aladdin X (`cc.popin.aladdin.assistant` 3.6.25) の静的解析で復元したものです。
@@ -38,15 +38,18 @@ flowchart LR
 | 実機で確認済み ([kmaehashi/popin-aladdin-light](https://github.com/kmaehashi/popin-aladdin-light) の実測) | ライト、方向キー、`back` `menu` `vol_up` `vol_down` `power`、文字入力、音声コマンド、ping                                                                                                                                                      |
 | 静的解析だけで、実機 (popIn Aladdin 2) では未確認                                                         | `/remote/version` `/remote/album` `/remote/apps/{package}` `/remote/device` `/discover` `/deeplink` `/memory/free` `/capture` `/power/off`、`/key` の `focus_*` `home_long` `menu_long` `settings` `netflix` `youtube` `prime_video` `custom*` |
 
-## UPnP/DLNA MediaRenderer (TCP 1481)
+## UPnP/DLNA MediaRenderer (TCP 1024〜2047)
 
 ```
-GET  http://<host>:1481/                              … device description
-POST http://<host>:1481/<Service>/<UDN>/control.xml   … SOAP
+GET  http://<host>:<port>/                              … device description
+POST http://<host>:<port>/<Service>/<UDN>/control.xml   … SOAP
 ```
+
+MediaRenderer の実装 [Platinum](https://github.com/plutinosoft/Platinum) は、ポートを指定されないと起動のたびに 1024〜2047 番からランダムに選びます (`Source/Core/PltHttpServer.cpp` の `PLT_HttpServer::Start`)。
+`UPNP_PORT` を省くと、この範囲のポートへ並行に TCP で接続して、接続を受け付けたポートにだけ device description を要求し、AVTransport を宣言したものを使います。探索は `TIMEOUT` の秒数で打ち切ります。接続を拒否されたら、要求はデバイスに届いていないので、探し直して同じ要求を送り直します。
 
 device description から各サービスの `controlURL` を解決し、SOAP でアクションを呼びます。
-UDN と controlURL は MAC アドレスから決まり機体ごとに変わらないので、device description はプロセスが動いている間キャッシュします。
+UDN と controlURL は MAC アドレスから決まり機体ごとに変わらないので、device description は、ポートが変わったと分かるまでキャッシュします。
 実機の friendly name は `Aladdin 2` です。
 
 | サービス              | 主なアクション                                                                                                                     |

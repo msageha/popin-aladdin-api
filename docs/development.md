@@ -36,7 +36,7 @@ flowchart LR
         main -.-> settings[settings.py]
     end
 
-    renderer -- "HTTP 1481 (SOAP)" --> dev[(popIn Aladdin)]
+    renderer -- "HTTP 1024〜2047 (SOAP)" --> dev[(popIn Aladdin)]
     remote -- "TCP 30913 / UDP 16735・16750・8100" --> dev
     dev -. "UDP 16751 (コマンドの応答)" .-> remote
 ```

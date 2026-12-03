@@ -1,19 +1,25 @@
 """
 popIn Aladdin の UPnP/DLNA MediaRenderer ("Aladdin 2"、Platinum 実装) を叩く async クライアント。
 
-device description (``http://<host>:1481/``) から各 service の controlURL を解決し、
+device description (``http://<host>:<port>/``) から各 service の controlURL を解決し、
 SOAP でアクションを呼ぶ。UDN が機体ごとに異なるため controlURL は決め打ちしない。
 認証は無い。並行呼び出しは直列化しないので、呼び出し側で制御する。
 """
 
 import asyncio
+import contextlib
+import socket
 from collections.abc import Mapping
 from typing import Any, Self
 from urllib.parse import urljoin
 
 import httpx
 
-from popin_aladdin_api.device.errors import AladdinConnectionError, AladdinError
+from popin_aladdin_api.device.errors import (
+    AladdinConnectionError,
+    AladdinError,
+    AladdinNotConnectedError,
+)
 from popin_aladdin_api.device.models import (
     DeviceDescription,
     DeviceInfo,
@@ -42,17 +48,27 @@ CONNECTION_MANAGER = "ConnectionManager"
 _INSTANCE = {"InstanceID": 0}
 _MASTER = {"InstanceID": 0, "Channel": "Master"}
 
+# Platinum は MediaRenderer のポートを指定されないと、起動のたびにこの範囲からランダムに選ぶ
+# (plutinosoft/Platinum の Source/Core/PltHttpServer.cpp、PLT_HttpServer::Start)。
+_PLATINUM_RANDOM_PORTS = range(1024, 2048)
+# 走査で同時に開く TCP 接続の上限。コンテナのファイル記述子の上限 (1024 のことがある) に収める
+_MAX_CONCURRENT_PROBES = 64
+
 
 class RendererClient:
     def __init__(
         self,
         host: str,
         *,
-        port: int,
+        port: int | None,
         description_path: str,
         timeout: float,
     ) -> None:
-        self.description_url = urljoin(f"http://{host}:{port}/", description_path)
+        """``port`` が None なら、MediaRenderer のポートを ``_PLATINUM_RANDOM_PORTS`` から探す。"""
+        self._host = host
+        self._port = port
+        self._description_path = description_path
+        self._timeout = timeout
         # デバイスは同じ LAN にいるので、実行環境の proxy の設定 (HTTP_PROXY や macOS のシステム設定) を
         # 使わずに直接つなぐ。TCP / UDP の制御面も proxy を通らない。trust_env=False は CA の設定
         # (SSL_CERT_FILE など) も読まなくなるので使わず、transport を渡して proxy の検出だけを止める
@@ -60,7 +76,11 @@ class RendererClient:
         self._http = httpx.AsyncClient(
             timeout=timeout, follow_redirects=True, transport=httpx.AsyncHTTPTransport()
         )
-        self._description: DeviceDescription | None = None
+        # 解析した device description と、取得した URL。UDN と controlURL は機体固有で変わらないので、
+        # renderer のポートが変わるまで使い続ける。
+        self._located: tuple[str, DeviceDescription] | None = None
+        # 並行する呼び出し (status) がそれぞれポートを探しに行かないよう、取得を 1 つずつにする。
+        self._located_lock = asyncio.Lock()
 
     async def __aenter__(self) -> Self:
         return self
@@ -72,24 +92,153 @@ class RendererClient:
         await self._http.aclose()
 
     async def discover(self) -> DeviceDescription:
-        """device description を取得する。UDN と controlURL は機体固有だが不変なのでプロセス生存中はキャッシュする。"""
-        if self._description is None:
-            response = await self._request("GET", url=self.description_url)
-            if response.is_error:
-                raise AladdinError(
-                    f"device description at {self.description_url} returned "
-                    f"HTTP {response.status_code}"
-                )
-            self._description = parse_device_description(
-                response.text, base_url=self.description_url
+        """device description を取得する。取得した結果は、ポートが変わったと分かるまでキャッシュする。"""
+        _, description = await self._locate()
+        return description
+
+    async def _locate(self) -> tuple[str, DeviceDescription]:
+        """device description の URL と解析結果。"""
+        async with self._located_lock:
+            if self._located is None:
+                if self._port is None:
+                    self._located = await self._find_description()
+                else:
+                    url = self._url_at(self._port)
+                    self._located = (url, await self._fetch_description(url))
+            return self._located
+
+    def _url_at(self, port: int) -> str:
+        return urljoin(f"http://{self._host}:{port}/", self._description_path)
+
+    async def _fetch_description(self, url: str) -> DeviceDescription:
+        response = await self._request("GET", url=url)
+        if response.is_error:
+            raise AladdinError(
+                f"device description at {url} returned HTTP {response.status_code}"
             )
-        return self._description
+        return parse_device_description(response.text, base_url=url)
+
+    async def _find_description(self) -> tuple[str, DeviceDescription]:
+        # 1024 個の要求を HTTP client の接続プール (同時接続の上限付き) に並べると、拒否されるポートの
+        # 順番待ちで、待ち受けているポートの要求までタイムアウトする。TCP で接続できたポートにだけ要求する。
+        # デバイスごと届かないと各ポートの接続が拒否されずに待つので、探索全体を 1 回分のタイムアウトで打ち切る。
+        try:
+            async with asyncio.timeout(self._timeout):
+                address = await self._resolve_host()
+                probes = asyncio.Semaphore(_MAX_CONCURRENT_PROBES)
+                tasks = [
+                    asyncio.create_task(
+                        self._probe_renderer(address, port=port, probes=probes)
+                    )
+                    for port in _PLATINUM_RANDOM_PORTS
+                ]
+                try:
+                    # 応答しない候補を待たずに、見つかった時点で使う
+                    for probe in asyncio.as_completed(tasks):
+                        if (found := await probe) is not None:
+                            return found
+                finally:
+                    for task in tasks:
+                        task.cancel()
+                    await asyncio.gather(*tasks, return_exceptions=True)
+        except TimeoutError as err:
+            raise AladdinConnectionError(
+                f"no reply from popIn Aladdin {self._host} within {self._timeout}s "
+                "while searching for the UPnP MediaRenderer port"
+            ) from err
+        raise AladdinConnectionError(
+            f"no UPnP MediaRenderer found on {self._host} ports "
+            f"{_PLATINUM_RANDOM_PORTS.start}-{_PLATINUM_RANDOM_PORTS.stop - 1}"
+        )
+
+    async def _resolve_host(self) -> str:
+        # ポートごとに名前を解決し直さないよう、先に 1 回だけ解決する。デバイスは IPv4 だけで待ち受ける
+        loop = asyncio.get_running_loop()
+        try:
+            infos = await loop.getaddrinfo(
+                self._host, None, family=socket.AF_INET, type=socket.SOCK_STREAM
+            )
+        except OSError as err:
+            raise AladdinConnectionError(
+                f"cannot resolve popIn Aladdin host {self._host!r}: {err}"
+            ) from err
+        return str(infos[0][4][0])
+
+    async def _probe_renderer(
+        self, address: str, *, port: int, probes: asyncio.Semaphore
+    ) -> tuple[str, DeviceDescription] | None:
+        """
+        ``port`` で MediaRenderer が待ち受けていれば、device description の URL と解析結果を返す。
+
+        Raises:
+            AladdinConnectionError: 拒否以外の理由 (経路が無い・ファイル記述子の不足等) で接続できないとき。
+                閉じたポートと区別しないと、待ち受けているポートを見落とす。
+        """
+        async with probes:
+            try:
+                _, writer = await asyncio.open_connection(address, port)
+            except ConnectionRefusedError:
+                return None
+            except OSError as err:
+                raise AladdinConnectionError(
+                    f"cannot reach popIn Aladdin at {address}:{port}: {err}"
+                ) from err
+            writer.close()
+            # 接続できたことだけを確かめるので、閉じる途中で相手が切断しても結果は変わらない
+            with contextlib.suppress(OSError):
+                await writer.wait_closed()
+            url = self._url_at(port)
+            try:
+                description = await self._fetch_description(url)
+            except AladdinError:
+                return None
+        # ほかの HTTP サーバーの応答を解析できても、AVTransport を持たなければ MediaRenderer ではない
+        return (url, description) if AV_TRANSPORT in description.services else None
 
     async def invoke(
         self, service: str, *, action: str, args: Mapping[str, Any]
     ) -> dict[str, str]:
         """``service`` の SOAP ``action`` を呼び、出力引数を返す。"""
         description = await self.discover()
+        try:
+            return await self._invoke(
+                description, service=service, action=action, args=args
+            )
+        except AladdinNotConnectedError:
+            if self._port is not None:
+                raise
+            # renderer が起動し直してポートが変わった。要求はデバイスに届いていないので、
+            # 探し直して送り直しても操作は二重に実行されない。
+            relocated = await self._relocate(stale=description)
+            if relocated is None:
+                raise
+            return await self._invoke(
+                relocated, service=service, action=action, args=args
+            )
+
+    async def _relocate(self, *, stale: DeviceDescription) -> DeviceDescription | None:
+        """
+        ``stale`` のポートに接続できなかったので、ポートを探し直す。
+
+        同じ古いポートで失敗した並行の呼び出し (status) は、先に探し直した結果を使う。先の探索が見つけられ
+        なかったときは None を返し、探索を繰り返さない。
+        """
+        async with self._located_lock:
+            if self._located is None:
+                return None
+            if self._located[1] is stale:
+                self._located = None
+                self._located = await self._find_description()
+            return self._located[1]
+
+    async def _invoke(
+        self,
+        description: DeviceDescription,
+        *,
+        service: str,
+        action: str,
+        args: Mapping[str, Any],
+    ) -> dict[str, str]:
         target = description.services.get(service)
         if target is None:
             raise AladdinError(
@@ -116,9 +265,23 @@ class RendererClient:
         headers: Mapping[str, str] | None = None,
     ) -> httpx.Response:
         try:
-            return await self._http.request(
+            request = self._http.build_request(
                 method, url, content=content, headers=headers
             )
+        except httpx.InvalidURL as err:
+            raise AladdinError(f"invalid URL in device description: {url!r}") from err
+        try:
+            return await self._http.send(request)
+        except httpx.ConnectError as err:
+            # redirect の先に接続できなかったときは、元の要求はデバイスに届いている
+            error = (
+                AladdinNotConnectedError
+                if err.request is request
+                else AladdinConnectionError
+            )
+            raise error(
+                f"cannot reach popIn Aladdin at {err.request.url}: {err}"
+            ) from err
         except httpx.InvalidURL as err:
             raise AladdinError(f"invalid URL in device description: {url!r}") from err
         except httpx.HTTPError as err:
@@ -127,11 +290,11 @@ class RendererClient:
             ) from err
 
     async def device_info(self) -> DeviceInfo:
-        description = await self.discover()
+        description_url, description = await self._locate()
         return DeviceInfo(
             **description.model_dump(exclude={"services"}),
             services=sorted(description.services),
-            description_url=self.description_url,
+            description_url=description_url,
         )
 
     async def transport_info(self) -> TransportInfo:
