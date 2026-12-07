@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:0.13.10-trixie-slim@sha256:8b48445a9a356d395bc87d0cc15d6a65e91e67424562f6de9fdcd6205ac3f040 AS builder
+FROM ghcr.io/astral-sh/uv:0.13.13-trixie-slim@sha256:30ec12669a921f9bc865bac187cd8fe402d9ef79f88a9d1c2caec8ab41af1705 AS builder
 
 # distroless には Python 3.14 の image が無いので、uv が配布する Python を入れて runner へ同じパスで写す
 # (venv の python は /python の下の実体を絶対パスの symlink で指す)。minor は .python-version、patch は uv の版で決まる。
@@ -25,7 +25,7 @@ COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 
 # uv の Python は glibc と libgcc_s に動的リンクするので、それらを持つ cc を使う。
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2 AS runner
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea AS runner
 
 LABEL org.opencontainers.image.source="https://github.com/msageha/popin-aladdin-api" \
       org.opencontainers.image.licenses="MIT"
