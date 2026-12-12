@@ -4,23 +4,30 @@
 
 ## 構成
 
+Python のプロジェクトは `api/` の下にあり、Python を扱う `mise run` のタスクは `api/` で実行します。
+この文書の `api/` を付けないパス (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`・`tests/`) は `api/` からの相対パスです。
+
 ```
-src/popin_aladdin_api/
-  settings.py        環境変数の設定 (pydantic-settings)
-  main.py            FastAPI アプリ、lifespan、device 層の例外 → HTTP status
-  api/               FastAPI ルーター
-    renderer.py      再生・音量・キャスト・SOAP パススルー
-    remote.py        ライト・キー・文字入力・音声・deeplink・デバイス情報・スクリーンショット・電源・発見
-    system.py        /health
-    schemas.py       リクエストモデル
-    deps.py          依存性注入と直列化ロック
-  device/            デバイス制御層 (FastAPI に依存しない async のクライアント)
-    renderer.py      UPnP/DLNA MediaRenderer クライアント (httpx)
-    remote.py        独自プロトコルのクライアント (asyncio の TCP / UDP、発見のブロードキャスト)
-    upnp.py          SOAP / device description / DIDL-Lite の純粋関数
-    models.py        列挙型 (PlayMode / LightButton / ProjectorKey) と応答モデル
-    errors.py        AladdinError / AladdinConnectionError / AladdinSoapError
-tests/               機能ごとの e2e テストと、fake のデバイス・API サーバーの起動 (harness.py)
+api/
+  pyproject.toml       依存とツール (ruff・ty・import-linter・pytest・coverage) の設定
+  uv.lock
+  .python-version      Python の minor
+  src/popin_aladdin_api/
+    settings.py        環境変数の設定 (pydantic-settings)
+    main.py            FastAPI アプリ、lifespan、device 層の例外 → HTTP status
+    api/               FastAPI ルーター
+      renderer.py      再生・音量・キャスト・SOAP パススルー
+      remote.py        ライト・キー・文字入力・音声・deeplink・デバイス情報・スクリーンショット・電源・発見
+      system.py        /health
+      schemas.py       リクエストモデル
+      deps.py          依存性注入と直列化ロック
+    device/            デバイス制御層 (FastAPI に依存しない async のクライアント)
+      renderer.py      UPnP/DLNA MediaRenderer クライアント (httpx)
+      remote.py        独自プロトコルのクライアント (asyncio の TCP / UDP、発見のブロードキャスト)
+      upnp.py          SOAP / device description / DIDL-Lite の純粋関数
+      models.py        列挙型 (PlayMode / LightButton / ProjectorKey) と応答モデル
+      errors.py        AladdinError / AladdinConnectionError / AladdinSoapError
+  tests/               機能ごとの e2e テストと、fake のデバイス・API サーバーの起動 (harness.py)
 ```
 
 ```mermaid
@@ -109,7 +116,7 @@ shell が無いので、`docker exec <container> sh` で入れず、shell を前
 | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | ツール (uv / prek / dprint / jactionlint / shellcheck / hadolint / typos / zizmor / gitleaks) | `mise.toml` の `[tools]` (exact version)、`mise.lock` (プラットフォームごとの URL / checksum) | `mise lock` で `mise.lock` を追従させ、同じ commit に含める (古いと CI の `mise install --locked` が失敗する)      |
 | Python 本体                                                                                   | `.python-version` (3.14 の minor)                                                             | uv が手元・CI・Docker の build で同じ minor を取得する。上げる前に依存とツールの対応を確かめる (Renovate の対象外) |
-| Python の依存                                                                                 | `pyproject.toml`、`uv.lock`                                                                   | `mise exec -- uv lock` で `uv.lock` を更新し、同じ commit に含める                                                 |
+| Python の依存                                                                                 | `pyproject.toml`、`uv.lock`                                                                   | `mise exec -- uv lock --project api` で `uv.lock` を更新し、同じ commit に含める                                   |
 
 CI もローカルも同じ `mise.lock` からツールを解決するので、CI の検査をローカルで再現できます。
 
@@ -146,7 +153,7 @@ commit が `.git/hooks/pre-commit.legacy` から失敗するときは、以前�
 | gitleaks                                                    |     ✓      |    -    | staged の差分                              | secret を検出する                                        |
 | commitlint                                                  | commit-msg |    -    | commit message                             | Conventional Commits (`type(scope): subject`) か検査する |
 
-(\*) `.py`・`.pyi`・`pyproject.toml`・`uv.lock`・`.python-version`・`mise.toml`・`mise.lock` の変更か削除。
+(\*) `.py`・`.pyi`・`api/pyproject.toml`・`api/uv.lock`・`api/.python-version`・`mise.toml`・`mise.lock` の変更か削除。
 
 - ファイルを書き換える hook (表の「修正」) は commit 時だけに走ります。push 時の hook は push する commit ではなく作業ツリーを見るので、次の作業のファイルを書き換えないためです。
 - `lint` と `test` は手元の事前検査で、push した変更の最終的な判定は PR の CI が行います。
