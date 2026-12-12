@@ -25,11 +25,11 @@
 !/dprint.json
 !/typos.toml
 !/renovate.json
-
-!/Dockerfile
-!/.dockerignore
 !/.hadolint.yaml
+
 !/api/
+!/api/Dockerfile
+!/api/.dockerignore
 !/api/pyproject.toml
 !/api/uv.lock
 !/api/.python-version

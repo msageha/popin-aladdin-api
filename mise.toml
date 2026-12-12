@@ -83,7 +83,7 @@ run = "SKIP=no-commit-to-branch prek run --all-files"
 
 [tasks.build-image]
 description = "Docker イメージ `popin-aladdin-api:latest` を build する"
-run = "docker build -t popin-aladdin-api:latest ."
+run = "docker build -t popin-aladdin-api:latest api"
 
 [tasks.run-image]
 description = """

@@ -1,6 +1,0 @@
-*
-!api/src/
-!api/.python-version
-!api/pyproject.toml
-!api/uv.lock
-**/__pycache__

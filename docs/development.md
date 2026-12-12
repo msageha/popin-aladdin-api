@@ -4,11 +4,13 @@
 
 ## 構成
 
-Python のプロジェクトは `api/` の下にあり、Python を扱う `mise run` のタスクは `api/` で実行します。
-この文書の `api/` を付けないパス (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`・`tests/`) は `api/` からの相対パスです。
+API サーバーの Python のプロジェクトと Docker イメージの定義は `api/` の下にあります。Python を扱う `mise run` のタスクは mise が `api/` を作業ディレクトリにして実行し、この文書のコマンドはリポジトリのルートから実行します。
+この文書の `api/` を付けないパス (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`・`tests/`・`Dockerfile`・`.dockerignore`) は `api/` からの相対パスです。
 
 ```
 api/
+  Dockerfile           API サーバーの Docker イメージ (build context は api/)
+  .dockerignore
   pyproject.toml       依存とツール (ruff・ty・import-linter・pytest・coverage) の設定
   uv.lock
   .python-version      Python の minor
@@ -153,7 +155,7 @@ commit が `.git/hooks/pre-commit.legacy` から失敗するときは、以前�
 | gitleaks                                                    |     ✓      |    -    | staged の差分                              | secret を検出する                                        |
 | commitlint                                                  | commit-msg |    -    | commit message                             | Conventional Commits (`type(scope): subject`) か検査する |
 
-(\*) `.py`・`.pyi`・`api/pyproject.toml`・`api/uv.lock`・`api/.python-version`・`mise.toml`・`mise.lock` の変更か削除。
+(\*) `api/` の下の `.py`・`.pyi`、`api/pyproject.toml`・`api/uv.lock`・`api/.python-version`・`mise.toml`・`mise.lock` の変更か削除。
 
 - ファイルを書き換える hook (表の「修正」) は commit 時だけに走ります。push 時の hook は push する commit ではなく作業ツリーを見るので、次の作業のファイルを書き換えないためです。
 - `lint` と `test` は手元の事前検査で、push した変更の最終的な判定は PR の CI が行います。

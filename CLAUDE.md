@@ -3,7 +3,8 @@
 popIn Aladdin (天井照明付きプロジェクター) を同一 LAN から操作する REST サーバー (FastAPI + pydantic、Python 3.14、uv)。
 UPnP/DLNA MediaRenderer (SOAP) と独自制御プロトコル (TCP / UDP) をラップする。
 使い方とエンドポイントは README.md、開発の手順・CI・リポジトリ設定は docs/development.md、プロトコルの詳細は docs/protocol.md を参照する。
-Python のプロジェクト (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`・`tests/`) は `api/` の下にあり、Python を扱う mise task (`dev`・`test`・`lint`・`format`・`clean`) は `api/` で実行する。以下でこれらと `.venv` を指すパスは `api/` からの相対パス。
+API サーバーの Python のプロジェクト (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`・`tests/`) と Docker イメージの定義 (`Dockerfile`・`.dockerignore`、build context は `api/`) は `api/` の下にある。以下でこれらと `.venv` を指すパスは `api/` からの相対パス。
+Python を扱う mise task (`dev`・`test`・`lint`・`format`・`clean`) は mise が `api/` を作業ディレクトリにして実行する。以下のコマンドはリポジトリのルートから実行する (`--project api` はルートからの相対パス)。
 
 ## セットアップと検証
 
