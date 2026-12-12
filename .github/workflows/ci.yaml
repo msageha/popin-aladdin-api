@@ -28,7 +28,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
-      # lint hook (mise run lint) は uv run --locked で動くため、uv.lock と pyproject.toml の不整合もここで失敗する。
+      # lint hook (mise run lint) は uv run --locked で動くため、api/uv.lock と api/pyproject.toml の不整合もここで失敗する。
       # zizmor は次の step で online audit 込みで、gitleaks は gitleaks job で全履歴を検査する
       # (gitleaks の hook は staged の差分だけを見るので、CI の checkout では何も検査しない)。
       - name: Run prek
@@ -75,7 +75,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # テストが使うのは uv (と uv.lock の依存) だけなので、ほかのツールは入れない。
+      # テストが使うのは uv (と api/uv.lock の依存) だけなので、ほかのツールは入れない。
       # postinstall の hook (prek install) は入れていない prek を使うので走らせない。
       - name: Install mise
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0

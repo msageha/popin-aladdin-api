@@ -1,5 +1,5 @@
 # 版は exact で pin し (latest にしない)、Renovate が mise.lock と同じ PR で bump する。手で変えたら `mise lock` を実行する。
-# Python 本体は mise ではなく uv が .python-version に従って取得する。
+# Python 本体は mise ではなく uv が api/.python-version に従って取得する。
 [tools]
 uv = "0.13.10"
 prek = "0.5.12"
@@ -17,10 +17,12 @@ shellcheck = "0.11.0"
 POPIN_ALADDIN_HOST = "http://172.16.1.113"
 
 [tasks.dev]
+dir = "{{config_root}}/api"
 description = "API サーバーを http://127.0.0.1:8000 で起動する (コードを変更すると自動で再起動する)"
 run = "uv run --locked uvicorn popin_aladdin_api.main:app --reload --host 127.0.0.1 --port 8000"
 
 [tasks.test]
+dir = "{{config_root}}/api"
 description = """
 テストを実行し、coverage を表示する。
 
@@ -45,6 +47,7 @@ fi
 """
 
 [tasks.lint]
+dir = "{{config_root}}/api"
 description = """
 Python のコードを、ファイルを書き換えずに検査する (lint・整形・モジュール間の依存・型)。
 
@@ -61,6 +64,7 @@ exit "$status"
 """
 
 [tasks.format]
+dir = "{{config_root}}/api"
 description = "Python のコードの import を並べ替え、整形する (ファイルを書き換える)"
 # ruff format は import を並べ替えないので、import の並びの規則 (I) の修正を先に適用する。
 run = [
@@ -79,7 +83,7 @@ run = "SKIP=no-commit-to-branch prek run --all-files"
 
 [tasks.build-image]
 description = "Docker イメージ `popin-aladdin-api:latest` を build する"
-run = "docker build -t popin-aladdin-api:latest ."
+run = "docker build -t popin-aladdin-api:latest api"
 
 [tasks.run-image]
 description = """
@@ -117,6 +121,7 @@ fi
 """
 
 [tasks.clean]
+dir = "{{config_root}}/api"
 description = "検査とテストが作るキャッシュを削除する"
 run = [
   "find src tests -name '__pycache__' -type d -prune -exec rm -r {} +",
@@ -132,8 +137,8 @@ mise.toml か README.md を commit するときは、hook が自動で実行す�
 run = "mise generate task-docs --inject --output README.md"
 
 [hooks]
-# .venv はここでは作らない: uv sync が古い uv.lock を書き換えると CI の `uv run --locked` が不整合を検出できなくなる。
-# .venv は最初の `uv run --locked` (mise run test / prek の hook) が uv.lock どおりに作る
+# api/.venv はここでは作らない: uv sync が古い api/uv.lock を書き換えると CI の `uv run --locked` が不整合を検出できなくなる。
+# api/.venv は最初の `uv run --locked` (mise run test / prek の hook) が api/uv.lock どおりに作る
 postinstall = "prek install"
 
 [settings]

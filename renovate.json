@@ -12,7 +12,7 @@
     "enabled": true
   },
   "pyenv": {
-    "description": ".python-version の Python の minor は、依存とツールの対応を確かめてから手で上げる",
+    "description": "api/.python-version の Python の minor は、依存とツールの対応を確かめてから手で上げる",
     "enabled": false
   },
   "minimumReleaseAge": "7 days",
@@ -20,7 +20,7 @@
   "schedule": ["before 9am on monday"],
   "packageRules": [
     {
-      "description": "lock file maintenance は uv.lock だけに行う。mise.toml のツールは exact version なので、mise.lock は版の bump と同じ PR で更新すれば足りる",
+      "description": "lock file maintenance は api/uv.lock だけに行う。mise.toml のツールは exact version なので、mise.lock は版の bump と同じ PR で更新すれば足りる",
       "matchManagers": ["mise"],
       "matchUpdateTypes": ["lockFileMaintenance"],
       "enabled": false
@@ -50,7 +50,7 @@
       "automerge": false
     },
     {
-      "description": "lock file maintenance には公開日時が無く minimumReleaseAge の判定が常に pending になるので、7 日の猶予は pyproject.toml の exclude-newer で守り、CI が通れば自動で merge する",
+      "description": "lock file maintenance には公開日時が無く minimumReleaseAge の判定が常に pending になるので、7 日の猶予は api/pyproject.toml の exclude-newer で守り、CI が通れば自動で merge する",
       "matchUpdateTypes": ["lockFileMaintenance"],
       "minimumReleaseAge": null,
       "automerge": true

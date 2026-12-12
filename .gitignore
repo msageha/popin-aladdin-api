@@ -25,19 +25,20 @@
 !/dprint.json
 !/typos.toml
 !/renovate.json
-
-!/pyproject.toml
-!/uv.lock
-!/.python-version
-!/Dockerfile
-!/.dockerignore
 !/.hadolint.yaml
-!/src/
-!/src/**
-!/tests/
-!/tests/**
 
-# `!/src/**` `!/tests/**` で広く許可した配下にも secret・ローカル生成物は入れない
+!/api/
+!/api/Dockerfile
+!/api/.dockerignore
+!/api/pyproject.toml
+!/api/uv.lock
+!/api/.python-version
+!/api/src/
+!/api/src/**
+!/api/tests/
+!/api/tests/**
+
+# `!/api/src/**` `!/api/tests/**` で広く許可した配下にも secret・ローカル生成物は入れない
 .env
 .env.*
 *.pem
