@@ -220,6 +220,16 @@ for page in /static/ /static/device/; do
 done
 """
 
+[tasks.commitlint]
+description = "commit message を Conventional Commits で検査する。commit-msg の hook が message のファイルを --edit <file> で渡して実行する"
+# 依存は tools/commitlint/pnpm-lock.yaml で固定し、web と同じく公開から 7 日未満の版を入れない (tools/commitlint/pnpm-workspace.yaml)。
+# ブランチの切り替えで lockfile が変わっても古い依存で検査しないよう、毎回 lockfile と揃える。
+# --cwd: hook が渡す message のパスと --config は、リポジトリのルートからの相対パスで解決する。
+run = [
+  "pnpm --dir tools/commitlint install --frozen-lockfile --silent",
+  "pnpm --dir tools/commitlint exec commitlint --cwd ../.. --config tools/commitlint/commitlint.config.mjs",
+]
+
 [tasks.clean]
 description = "キャッシュと coverage の生成物を削除する"
 dir = "{{config_root}}/api"

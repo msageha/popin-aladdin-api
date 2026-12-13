@@ -22,7 +22,7 @@ Python を扱う mise task (`dev`・`test`・`lint`・`format`・`clean`) は mi
 
 ## 規約
 
-- commit message は Conventional Commits (`type(scope): subject`)。commit-msg hook の commitlint が検査する。
+- commit message は Conventional Commits (`type(scope): subject`)。commit-msg hook の commitlint (`mise run commitlint`。依存と設定は `tools/commitlint/`) が検査する。
 - python は ruff (format / lint)・ty・import-linter、Web UI (ts / tsx / astro / css) は biome と astro check、json / yaml / markdown / toml / Dockerfile は dprint で検査・整形する。手で整えず、`mise run format` (python)・`mise run format-web` (Web UI)・`mise run pre-commit` (全種類) に任せる。
 - ruff・ty は strict に設定している (例: 2 引数目以降は keyword-only、相対 import と `from __future__ import annotations` の禁止、ty は全規則を error)。
 - lint の指摘は原因を直し、設定 (規則・severity・hook の option) を緩めて通さない。誤検知と、外部の仕様 (呼び出し規約・プロトコル) のために直せない指摘だけを、理由のコメントを添えて最小の範囲で除外する。
@@ -33,7 +33,7 @@ Python を扱う mise task (`dev`・`test`・`lint`・`format`・`clean`) は mi
 - `src/` の下は flat な構成で、`api` (FastAPI 層)・`aladdin` (デバイス制御層)・`main.py`・`settings.py` をトップレベルの名前で import する (`src.` は付けない。パッケージとしてはビルドしない)。層の依存は `pyproject.toml` の `[tool.importlinter]` が検査する。`api` → `aladdin` の向きにだけ依存し、`aladdin` は `main`・`settings` を、`api` は `main` を import しない (`api` と `aladdin` の中の層は契約の `layers` を見る。途中の層は飛ばしてよく、`|` で並べた同じ層のモジュールどうしは import できない)。fastapi は `api` (と検査の外の `main`)、httpx は `aladdin.renderer` だけが直接 import でき、`api`・`aladdin` は pydantic_settings を import しない。`api`・`aladdin` の直下にモジュールを足したら、`exhaustive = true` の契約の `layers` にも足す (足さないと lint-imports が失敗する)。
 - `.gitignore` はホワイトリスト方式。新しいファイルを追跡するときは対応する `!` の行を追記する。
 - ツールは `mise.toml` に exact version で pin し、変更したら `mise lock` で `mise.lock` を追従させる。Python パッケージは `pyproject.toml` と `uv.lock` で固定し、`uv run --locked` で実行する。依存を変えたら `mise exec -- uv lock --project api` で `uv.lock` を更新し、同じ commit に含める。`uv.lock` の取得元は `pyproject.toml` の `[[tool.uv.index]]` (`pypi.flatt.tech`) で、`UV_DEFAULT_INDEX`・`UV_INDEX` を設定した環境では変わりうるので、更新後に `uv.lock` の `registry` が変わっていないことを確かめる。Python 本体は `.python-version` (3.14) を uv が取得し、手元・CI・Docker の build で同じ minor を使う。minor は Renovate の対象外で、依存とツールの対応を確かめてから手で上げる。
-- Web UI の依存は `web/package.json` と `web/pnpm-lock.yaml` で固定し (`mise exec -- pnpm --dir web add <package>` で更新)、`web/pnpm-workspace.yaml` の `minimumReleaseAge` で公開から 7 日未満の版を入れない。`Dockerfile` の Web UI の stage は node・pnpm を `mise.lock` から入れるので、版は `mise.toml` だけで決まる。
+- Web UI の依存は `web/package.json` と `web/pnpm-lock.yaml` で固定し (`mise exec -- pnpm --dir web add <package>` で更新)、`web/pnpm-workspace.yaml` の `minimumReleaseAge` で公開から 7 日未満の版を入れない。commitlint の依存も `tools/commitlint/` の `package.json`・`pnpm-lock.yaml`・`pnpm-workspace.yaml` で同じく固定する。`Dockerfile` の Web UI の stage は node・pnpm を `mise.lock` から入れるので、版は `mise.toml` だけで決まる。
 - workflow の `uses:` は commit SHA で固定し、バージョンをコメントで併記する。
 - コメント・ドキュメントは日本語で書き、技術用語・識別子は原語のまま使う。例外メッセージ・ログは英語。
 
