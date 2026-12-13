@@ -210,7 +210,7 @@ web UI をビルドし、API が /static/ で配信する api/src/api/static に
 
 - **Usage:** `check-docker-pins`
 
-Dockerfile の node のイメージと pnpm の配布物が、mise.lock の node・pnpm と同じ版か検査する
+Dockerfile の node のイメージの tag と pnpm の配布物 (URL と sha256) が、mise.lock の node・pnpm と一致するか検査する
 
 ## `check-image`
 
