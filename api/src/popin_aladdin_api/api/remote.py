@@ -25,7 +25,9 @@ from popin_aladdin_api.device.remote import (
     HARDWARE_KEY_CODES,
 )
 
-router = APIRouter(tags=["remote"], dependencies=[device_lock])
+router = APIRouter(tags=["remote"])
+# デバイスに触るエンドポイント。
+device_router = APIRouter(tags=["remote"], dependencies=[device_lock])
 
 # Android の package 名。パスの一部として受けるので、ドット区切りの識別子だけに限る。
 type PackageName = Annotated[
@@ -48,37 +50,37 @@ async def remote_buttons() -> dict[str, list[str]]:
     }
 
 
-@router.post("/remote/ping")
+@device_router.post("/remote/ping")
 async def remote_ping(remote: RemoteDep) -> dict[str, bool]:
     await remote.ping()
     return {"ok": True}
 
 
-@router.get("/remote/version")
+@device_router.get("/remote/version")
 async def remote_version(remote: RemoteDep) -> RemoteVersion:
     """Version ハンドシェイクで得る機種・OS・ストレージ・機能一覧。"""
     return await remote.version()
 
 
-@router.get("/remote/album")
+@device_router.get("/remote/album")
 async def remote_album(remote: RemoteDep) -> RemoteAlbum:
     """フォトメモリーの枚数・容量と、ライト部のファームウェア版。"""
     return await remote.album()
 
 
-@router.get("/remote/apps/{package}")
+@device_router.get("/remote/apps/{package}")
 async def remote_app_info(*, package: PackageName, remote: RemoteDep) -> RemoteAppInfo:
     """アプリがインストールされているかと、その版。"""
     return await remote.app_info(package)
 
 
-@router.get("/remote/device")
+@device_router.get("/remote/device")
 async def remote_device(remote: RemoteDep) -> RemoteDeviceInfo:
     """前面アプリなど、UDP 制御チャネルが返す実行時の情報。"""
     return await remote.device_info()
 
 
-@router.get("/discover")
+@device_router.get("/discover")
 async def discover(
     *,
     remote: RemoteDep,
@@ -88,52 +90,52 @@ async def discover(
     return await remote.discover(wait)
 
 
-@router.post("/light")
+@device_router.post("/light")
 async def light(*, body: LightRequest, remote: RemoteDep) -> LightRequest:
     for _ in range(body.repeat):
         await remote.light(body.button)
     return body
 
 
-@router.post("/key")
+@device_router.post("/key")
 async def key(*, body: KeyRequest, remote: RemoteDep) -> KeyRequest:
     for _ in range(body.repeat):
         await remote.press_key(body.button)
     return body
 
 
-@router.post("/keyboard")
+@device_router.post("/keyboard")
 async def keyboard(*, body: TextRequest, remote: RemoteDep) -> TextRequest:
     await remote.type_text(body.text)
     return body
 
 
-@router.post("/voice")
+@device_router.post("/voice")
 async def voice(*, body: TextRequest, remote: RemoteDep) -> TextRequest:
     await remote.voice_command(body.text)
     return body
 
 
-@router.post("/deeplink")
+@device_router.post("/deeplink")
 async def deeplink(*, body: DeeplinkRequest, remote: RemoteDep) -> DeeplinkRequest:
     """deeplink をデバイスで開く (アプリ起動)。"""
     await remote.open_deeplink(body.url)
     return body
 
 
-@router.post("/memory/free")
+@device_router.post("/memory/free")
 async def free_memory(remote: RemoteDep) -> dict[str, str]:
     await remote.free_memory()
     return {"action": "free_memory"}
 
 
-@router.post("/capture")
+@device_router.post("/capture")
 async def capture(remote: RemoteDep) -> dict[str, str]:
     """画面を撮影させ、デバイス上の画像 URL を返す。URL はデバイスと同じ LAN から取得できる。"""
     return {"action": "capture", "image_url": await remote.screenshot()}
 
 
-@router.post("/power/off")
+@device_router.post("/power/off")
 async def power_off(*, body: PowerOffRequest, remote: RemoteDep) -> dict[str, str]:
     """電源を切る。切った後はこの API から再点灯できないので confirm が必要。"""
     if not body.confirm:

@@ -6,7 +6,6 @@ SOAP envelope の組み立て、SOAP 応答と device description の解析、AV
 """
 
 from collections.abc import Mapping
-from typing import Any
 from urllib.parse import urljoin
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
@@ -24,11 +23,26 @@ def _escape(text: str) -> str:
     return escape(text, {"\r": "&#13;"})
 
 
-def build_envelope(service_type: str, *, action: str, args: Mapping[str, Any]) -> str:
-    """UPnP control の SOAP リクエストを組み立てる。引数値は XML エスケープする。"""
+type SoapValue = str | int | float | bool | None
+
+
+def _soap_text(value: SoapValue) -> str:
+    match value:
+        case None:
+            return ""
+        # UPnP Device Architecture は boolean を "0" / "1" で送るよう定める (str(True) は "True" になる)。
+        case bool():
+            return "1" if value else "0"
+        case _:
+            return str(value)
+
+
+def build_envelope(
+    service_type: str, *, action: str, args: Mapping[str, SoapValue]
+) -> str:
+    """UPnP control の SOAP リクエストを組み立てる。引数は ``args`` の順に並べ、値は XML エスケープする。"""
     arguments = "".join(
-        f"<{name}>{_escape('' if value is None else str(value))}</{name}>"
-        for name, value in args.items()
+        f"<{name}>{_escape(_soap_text(value))}</{name}>" for name, value in args.items()
     )
     return (
         '<?xml version="1.0" encoding="utf-8"?>'

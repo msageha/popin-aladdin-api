@@ -1,5 +1,5 @@
 import json
-from typing import Annotated, Any
+from typing import Annotated
 
 from pydantic import (
     BaseModel,
@@ -15,6 +15,7 @@ from pydantic_core import PydanticCustomError
 
 from popin_aladdin_api.device.models import LightButton, PlayMode, ProjectorKey
 from popin_aladdin_api.device.renderer import MAX_VOLUME
+from popin_aladdin_api.device.upnp import SoapValue
 
 # SOAP の action / 引数名はそのまま XML 要素名になるので、XML の名前として妥当な文字列に限る。
 type XmlName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_.-]*$")]
@@ -58,6 +59,20 @@ class Volume(_Request):
         description=f"マスター音量 (0..{MAX_VOLUME})",
         examples=[35],
     )
+
+
+class VolumeAdjustRequest(_Request):
+    delta: JsonInt = Field(
+        ge=-MAX_VOLUME,
+        le=MAX_VOLUME,
+        description=f"今の音量に足す量。結果は 0..{MAX_VOLUME} に収める",
+        examples=[5, -5],
+    )
+
+
+class VolumeAdjustment(BaseModel):
+    previous: int = Field(description="変更前の音量", examples=[35])
+    volume: int = Field(description="変更後の音量", examples=[40])
 
 
 class Mute(_Request):
@@ -162,9 +177,9 @@ class SoapRequest(_Request):
     action: XmlName = Field(
         description="SOAP アクション名", examples=["GetTransportInfo"]
     )
-    args: dict[XmlName, Any] = Field(
+    args: dict[XmlName, SoapValue] = Field(
         default_factory=dict,
-        description="アクション引数",
+        description="アクション引数。この順に送る。boolean は 0 / 1、null は空文字列で送る",
         examples=[{"InstanceID": 0}],
     )
     confirm: StrictBool = Field(

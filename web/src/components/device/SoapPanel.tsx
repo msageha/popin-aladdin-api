@@ -1,25 +1,38 @@
 import { useState } from "react";
 
-import { api, unwrap } from "@/api/client";
+import { api, type Schemas, unwrap } from "@/api/client";
 import { Button, INPUT_CLASS, Panel, ResultTable } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 
 const SERVICES = ["AVTransport", "RenderingControl", "ConnectionManager"];
 
-/** 引数の JSON を読む。JSON の object でなければ、直し方を添えた文言を返す。 */
-function parseArgs(text: string): { args: Record<string, unknown> } | { error: string } {
+type SoapArgs = Schemas["SoapRequest"]["args"];
+type SoapValue = NonNullable<SoapArgs>[string];
+
+function isSoapValue(value: unknown): value is SoapValue {
+  return value === null || ["string", "number", "boolean"].includes(typeof value);
+}
+
+/** 引数の JSON を読む。値が文字列・数・真偽値・null の JSON の object でなければ、直し方を添えた文言を返す。 */
+function parseArgs(text: string): { args: Record<string, SoapValue> } | { error: string } {
   if (text.trim() === "") {
     return { args: {} };
   }
   try {
     const parsed: unknown = JSON.parse(text);
     if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-      return { args: Object.fromEntries(Object.entries(parsed)) };
+      const entries = Object.entries(parsed);
+      if (entries.every(([, value]) => isSoapValue(value))) {
+        return { args: Object.fromEntries(entries) };
+      }
     }
   } catch {
     // 下の文言で、JSON として読めないことを伝える。
   }
-  return { error: '{"InstanceID": 0} のような JSON の object で書いてください' };
+  return {
+    error:
+      '{"InstanceID": 0} のような、値が文字列・数・true / false・null の JSON の object で書いてください',
+  };
 }
 
 /** 任意の SOAP アクションを送る。状態を変えうるアクションは、API が confirm を求める。 */
@@ -27,7 +40,7 @@ export function SoapPanel() {
   const operation = useOperation();
   // 応答には引数が入らないので、送った引数と組で持ち、結果と一緒に見せる。
   const [sent, setSent] = useState<{
-    args: Record<string, unknown>;
+    args: Record<string, SoapValue>;
     result: Record<string, unknown>;
   } | null>(null);
   const [service, setService] = useState("AVTransport");

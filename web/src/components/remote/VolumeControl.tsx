@@ -43,16 +43,14 @@ export function VolumeControl({
       return;
     }
     sendingEdit.current = edit;
-    if (
-      await operation.send(
-        () => unwrap(api.POST("/api/volume", { body: { volume } })),
-        `音量を ${volume} にしました`,
-        `音量を ${volume} にする`,
-      )
-    ) {
-      // 取得し直すまでは送った値を見せ、次の操作を変更前の値から始めさせない。
-      await onChanged();
-    }
+    await operation.send(
+      () => unwrap(api.POST("/api/volume", { body: { volume } })),
+      `音量を ${volume} にしました`,
+      `音量を ${volume} にする`,
+    );
+    // 取得し直すまでは送った値を見せ、次の操作を変更前の値から始めさせない。失敗しても、設定は届いていることが
+    // あるので取得し直す。
+    await onChanged();
     if (sendingEdit.current === edit) {
       sendingEdit.current = null;
     }
@@ -76,33 +74,15 @@ export function VolumeControl({
     return () => element.removeEventListener("change", onCommit);
   }, []);
 
-  // 先に押したほかの操作 (リモコンの音量キーなど) の結果に足し引きするよう、順番が来てから今の音量を取り直す。
-  // 上限・下限で変わらないときは送らず、そう伝える。今の音量を読み直すので、再生の状態を取れなくても使える。
+  // 今の音量からの足し引きは、API が取得から設定までを、ほかの操作を挟まずに行う。
   const step = async (delta: number) => {
     await operation.send(
-      async () => {
-        let volume: number;
-        try {
-          ({ volume } = await unwrap(api.GET("/api/volume")));
-        } catch (cause) {
-          // 変更はまだ送っていないので、結果が分からないとは伝えない。
-          const message = cause instanceof Error ? cause.message : String(cause);
-          throw new Error(`今の音量を取得できなかったので、音量は変えていません (${message})`, {
-            cause,
-          });
+      () => unwrap(api.POST("/api/volume/adjust", { body: { delta } })),
+      ({ previous, volume }) => {
+        if (volume === previous) {
+          return delta > 0 ? "音量は最大です" : "音量は最小です";
         }
-        const next = Math.min(MAX_VOLUME, Math.max(0, volume + delta));
-        if (next === volume) {
-          return false;
-        }
-        await unwrap(api.POST("/api/volume", { body: { volume: next } }));
-        return true;
-      },
-      (changed) => {
-        if (delta > 0) {
-          return changed ? "音量を上げました" : "音量は最大です";
-        }
-        return changed ? "音量を下げました" : "音量は最小です";
+        return `音量を ${volume} に${delta > 0 ? "上げ" : "下げ"}ました`;
       },
       delta > 0 ? "音量を上げる" : "音量を下げる",
     );

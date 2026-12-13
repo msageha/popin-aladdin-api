@@ -11,6 +11,8 @@ from popin_aladdin_api.api.schemas import (
     SeekRequest,
     SoapRequest,
     Volume,
+    VolumeAdjustment,
+    VolumeAdjustRequest,
 )
 from popin_aladdin_api.device.models import (
     DeviceInfo,
@@ -83,6 +85,15 @@ async def get_volume(renderer: RendererDep) -> Volume:
 async def set_volume(*, body: Volume, renderer: RendererDep) -> Volume:
     await renderer.set_volume(body.volume)
     return body
+
+
+@router.post("/volume/adjust", tags=["control"])
+async def adjust_volume(
+    *, body: VolumeAdjustRequest, renderer: RendererDep
+) -> VolumeAdjustment:
+    """今の音量から相対的に変える。取得と設定の間にほかのリクエストを挟まない。"""
+    previous, volume = await renderer.adjust_volume(body.delta)
+    return VolumeAdjustment(previous=previous, volume=volume)
 
 
 @router.get("/mute", tags=["control"])

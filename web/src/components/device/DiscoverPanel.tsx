@@ -48,8 +48,8 @@ export function DiscoverPanel() {
         </p>
       ) : null}
       {query.data?.map((device, index) => (
-        // API は IP アドレスで重複を除いて返す。IP アドレスを返さなかった機器は、応答の順 (並べ替えない) の位置で区別する。
-        <ResultTable key={device.ip_address ?? `#${index}`} value={device} />
+        // API は IP アドレス (返さない機器は応答の送信元) で重複を除いて返す。IP アドレスを返さなかった (空文字列を含む) 機器は、応答の順 (並べ替えない) の位置で区別する。
+        <ResultTable key={device.ip_address || `#${index}`} value={device} />
       ))}
     </Panel>
   );

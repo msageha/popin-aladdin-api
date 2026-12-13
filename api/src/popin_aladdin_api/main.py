@@ -73,6 +73,36 @@ async def deny_framing(  # noqa: PLR0917
     return response
 
 
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+@app.middleware("http")
+# starlette は middleware を dispatch(request, call_next) と位置引数で呼ぶ
+async def reject_cross_origin_writes(  # noqa: PLR0917
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
+    # 本文の無い POST (/api/stop など) は CORS の preflight を経ないので、ブラウザは別のサイトのページからも送り、
+    # 認証が無いのでそれだけでデバイスを操作できる (CSRF。JSON の本文は Content-Type が JSON でないと受け付けない
+    # ので preflight で止まる)。ブラウザは GET・HEAD 以外の要求に Origin を付けるので、要求先 (Host) と違う
+    # origin からの状態を変える要求を拒む。Sec-Fetch-Site は平文 HTTP の LAN のアドレスへは付かないので使わない。
+    # curl などのブラウザ以外の client は Origin を付けないので影響しない。
+    origin = request.headers.get("origin")
+    if (
+        request.method not in _SAFE_METHODS
+        and origin is not None
+        # Origin は scheme://host[:port] だけの形なので、解析せずに host[:port] を取り出して比べる
+        # (解析できない値も一致しないものとして拒む)。
+        and origin.partition("://")[2] != request.headers.get("host")
+    ):
+        return JSONResponse(
+            status_code=403,
+            content={
+                "detail": f"requests from origin {origin!r} that change state are not allowed"
+            },
+        )
+    return await call_next(request)
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
     # 既定の応答は各エラーに入力値を付けるが、NaN や孤立した surrogate のように JSON の応答に
