@@ -10,9 +10,11 @@ export function TextPanel() {
   const operation = useOperation();
   const [text, setText] = useState("");
 
-  const send = async (path: "/api/keyboard" | "/api/voice", message: string) => {
+  const send = async (path: "/api/keyboard" | "/api/voice", message: string, label: string) => {
     const sent = text;
-    if (await operation.send(() => unwrap(api.POST(path, { body: { text: sent } })), message)) {
+    if (
+      await operation.send(() => unwrap(api.POST(path, { body: { text: sent } })), message, label)
+    ) {
       // 応答を待つ間に書き足した文字は、まだ送っていないので残す。
       setText((current) => (current === sent ? "" : current));
     }
@@ -30,7 +32,7 @@ export function TextPanel() {
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          void send("/api/keyboard", "文字を送りました");
+          void send("/api/keyboard", "文字を送りました", "送る");
         }}
       >
         {/* 貼り付けた改行もそのまま送れるよう、1 行の input ではなく textarea にする。 */}
@@ -51,7 +53,7 @@ export function TextPanel() {
             icon={Mic}
             disabled={operation.pending || text === ""}
             title="話しかけたときと同じように、書いた文字を音声の指示として送ります"
-            onClick={() => send("/api/voice", "音声の指示として送りました")}
+            onClick={() => send("/api/voice", "音声の指示として送りました", "音声の指示として送る")}
           >
             音声の指示として送る
           </Button>

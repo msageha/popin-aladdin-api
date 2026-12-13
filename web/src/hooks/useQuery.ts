@@ -23,14 +23,20 @@ export function useQuery<T>(): QueryState<T> & {
     pending: false,
   });
   const latest = useRef(0);
-  // 結果を画面に出すのを待っている run の解決。最後の照会が終わったときに、それより前の分もまとめて解決する。
+  // 結果を画面に出すのを待っている run の解決。最後の照会が終わったときと画面を離れたときに、まとめて解決する。
   const waiting = useRef<(() => void)[]>([]);
   const controller = useRef(new AbortController());
 
   useEffect(() => {
     // StrictMode の開発時の再マウントでも使えるよう、マウントのたびに作り直す。
     controller.current = new AbortController();
-    return () => controller.current.abort();
+    return () => {
+      controller.current.abort();
+      for (const resolve of waiting.current) {
+        resolve();
+      }
+      waiting.current = [];
+    };
   }, []);
 
   const run = useCallback((load: (signal: AbortSignal) => Promise<T>) => {
@@ -54,10 +60,9 @@ export function useQuery<T>(): QueryState<T> & {
           pending: false,
         };
       }
-      if (signal.aborted || id === latest.current) {
-        if (!signal.aborted) {
-          setState(next);
-        }
+      // 打ち切った照会の待機分は、画面を離れたときに解決済み。再マウント後の待機分には触れない。
+      if (!signal.aborted && id === latest.current) {
+        setState(next);
         for (const resolve of waiting.current) {
           resolve();
         }

@@ -22,8 +22,8 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
   const [seconds, setSeconds] = useState("");
   const [mode, setMode] = useState<Schemas["PlayMode"]>("NORMAL");
 
-  const send = async (call: () => Promise<unknown>, message: string) => {
-    await operation.send(call, message);
+  const send = async (call: () => Promise<unknown>, message: string, label: string) => {
+    await operation.send(call, message, label);
     onChanged();
   };
 
@@ -43,6 +43,7 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
           void send(
             () => unwrap(api.POST("/api/seek", { body: { seconds: position } })),
             "再生位置を移動しました",
+            "この位置へ移動",
           );
         }}
       >
@@ -81,6 +82,7 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
           void send(
             () => unwrap(api.POST("/api/play-mode", { body: { mode } })),
             `「${PLAY_MODE_LABEL[mode]}」にしました`,
+            "くり返しの設定",
           );
         }}
       >

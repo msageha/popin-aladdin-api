@@ -32,7 +32,8 @@ const HTTP_BAD_GATEWAY = 502;
 const HTTP_GATEWAY_TIMEOUT = 504;
 
 /**
- * 画面に出せる文言の、API の呼び出しの失敗。`status` は API が応答したときの HTTP status で、時間切れと通信の失敗では無い。
+ * 画面に出せる文言の、API の呼び出しの失敗。`status` は API が応答したときの HTTP status で、時間切れ・通信の失敗・
+ * API 以外からの応答では無い。
  * 応答が無いときは、接続できなかったのか、送った後に途切れたのか (API が実行したのか) を区別できない。
  */
 export class ApiError extends Error {
@@ -77,8 +78,7 @@ function detailOf(error: unknown): string | null {
   return null;
 }
 
-function messageOf(status: number, error: unknown): string {
-  const detail = detailOf(error) ?? `HTTP ${status}`;
+function messageOf(status: number, detail: string): string {
   switch (status) {
     case HTTP_UNPROCESSABLE_CONTENT:
       return `入力の値を確かめてください (${detail})`;
@@ -109,7 +109,13 @@ export async function unwrap<T>(
   }
   const { data, error, response } = result;
   if (!response.ok || data === undefined) {
-    throw new ApiError(messageOf(response.status, error), { status: response.status });
+    const detail = detailOf(error);
+    if (detail === null) {
+      // API の失敗は detail を持つ。持たない応答 (API との間の proxy が返す 502 など) は API の応答ではないので、
+      // status からデバイスの失敗と判断せず、応答が無いときと同じく扱う。
+      throw new ApiError(`API サーバーから想定外の応答が返りました (HTTP ${response.status})`);
+    }
+    throw new ApiError(messageOf(response.status, detail), { status: response.status });
   }
   return data;
 }
