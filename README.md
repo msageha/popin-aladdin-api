@@ -206,6 +206,12 @@ Docker イメージ popin-aladdin-api:latest を build する
 
 web UI をビルドし、API が /static/ で配信する api/src/api/static に置く
 
+## `check-docker-pins`
+
+- **Usage:** `check-docker-pins`
+
+Dockerfile の node のイメージの tag と pnpm の配布物 (URL と sha256) が、mise.lock の node・pnpm と一致するか検査する
+
 ## `check-image`
 
 - Depends: build-image
