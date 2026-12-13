@@ -12,6 +12,18 @@ xml_text = st.text(
     )
 )
 
+# XML 1.0 \u306e Char \u306b\u542b\u307e\u308c\u306a\u3044\u6587\u5b57\u3092 1 \u3064\u4ee5\u4e0a\u542b\u3080\u6587\u5b57\u5217\u3002\u5b64\u7acb\u3057\u305f surrogate \u306f\u9664\u304f (JSON \u306e\u672c\u6587\u306b
+# \u76f4\u63a5\u306f\u66f8\u3051\u306a\u3044\u306e\u3067\u3001\u5225\u306e\u30c6\u30b9\u30c8\u304c escape \u3057\u305f\u672c\u6587\u3067\u78ba\u304b\u3081\u308b)\u3002
+xml_forbidden_text = st.builds(
+    lambda before, forbidden, after: before + forbidden + after,
+    xml_text,
+    st.sampled_from(
+        [chr(code) for code in range(0x20) if chr(code) not in "\t\n\r"]
+        + ["\ufffe", "\uffff"]
+    ),
+    xml_text,
+)
+
 
 def as_json(value: object) -> str:
     """

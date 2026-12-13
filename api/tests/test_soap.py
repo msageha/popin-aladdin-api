@@ -6,7 +6,7 @@ import pytest
 from hypothesis import example, given, strategies as st
 
 from tests.harness import Stack
-from tests.strategies import non_boolean_json, xml_text
+from tests.strategies import non_boolean_json, xml_forbidden_text, xml_text
 
 
 @pytest.mark.parametrize(
@@ -135,6 +135,29 @@ def test_string_arguments_reach_device_unchanged(
     assert response.status_code == 200
     [call] = stack.device.soap_calls
     assert call.args == args
+
+
+@given(value=xml_forbidden_text)
+@example(value="\x00")
+@example(value="a\x1fb")
+@example(value="￿")
+def test_string_argument_with_character_xml_forbids_is_422_and_not_sent(
+    *, stack: Stack, value: str
+) -> None:
+    stack.device.reset()
+
+    response = stack.api.post(
+        "/api/soap",
+        json={
+            "service": "AVTransport",
+            "action": "SetAVTransportURI",
+            "args": {"InstanceID": 0, "CurrentURI": value},
+            "confirm": True,
+        },
+    )
+
+    assert response.status_code == 422
+    assert stack.device.soap_calls == []
 
 
 def test_null_argument_is_sent_as_empty_value(stack: Stack) -> None:
