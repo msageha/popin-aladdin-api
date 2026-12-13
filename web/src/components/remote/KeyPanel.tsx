@@ -87,7 +87,7 @@ export function KeyPanel({ onVolumeChanged }: { onVolumeChanged: () => void }) {
               aria-label={label}
               title={label}
               className={`size-[85%] [&_svg]:size-8 ${DPAD_POSITION[button] ?? ""}`}
-              onClick={() => void press(button)}
+              onClick={() => press(button)}
             />
           ) : (
             <Button
@@ -95,7 +95,7 @@ export function KeyPanel({ onVolumeChanged }: { onVolumeChanged: () => void }) {
               variant="primary"
               shape="circle"
               className={`size-full text-lg ${DPAD_POSITION[button] ?? ""}`}
-              onClick={() => void press(button)}
+              onClick={() => press(button)}
             >
               {label}
             </Button>
@@ -104,14 +104,14 @@ export function KeyPanel({ onVolumeChanged }: { onVolumeChanged: () => void }) {
       </div>
       <div className="grid grid-cols-3 gap-2">
         {inGroup("main").map(([button, { label, icon }]) => (
-          <Button key={button} icon={icon} shape="compact" onClick={() => void press(button)}>
+          <Button key={button} icon={icon} shape="compact" onClick={() => press(button)}>
             {label}
           </Button>
         ))}
       </div>
       <div className="grid grid-cols-3 gap-2">
         {inGroup("apps").map(([button, { label }]) => (
-          <Button key={button} shape="compact" onClick={() => void press(button)}>
+          <Button key={button} shape="compact" onClick={() => press(button)}>
             {label}
           </Button>
         ))}
@@ -119,7 +119,7 @@ export function KeyPanel({ onVolumeChanged }: { onVolumeChanged: () => void }) {
       <Disclosure label="そのほかのボタン">
         <div className="grid grid-cols-2 gap-2">
           {inGroup("more").map(([button, { label }]) => (
-            <Button key={button} shape="compact" onClick={() => void press(button)}>
+            <Button key={button} shape="compact" onClick={() => press(button)}>
               {label}
             </Button>
           ))}

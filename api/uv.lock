@@ -406,7 +406,7 @@ wheels = [
 [[package]]
 name = "popin-aladdin-api"
 version = "0.1.0"
-source = { editable = "." }
+source = { virtual = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
@@ -441,7 +441,7 @@ dev = [
     { name = "coverage", specifier = ">=7.15.0" },
     { name = "hypothesis", specifier = ">=6.170.15" },
     { name = "import-linter", specifier = ">=2.13" },
-    { name = "pytest", specifier = ">=9.0" },
+    { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "ruff", specifier = ">=0.17" },
     { name = "ty", specifier = ">=0.0.99" },

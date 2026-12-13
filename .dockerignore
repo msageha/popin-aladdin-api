@@ -1,10 +1,10 @@
 *
-!api/src/
 !api/.python-version
 !api/pyproject.toml
 !api/uv.lock
+!api/src/
 # 手元の mise run build-web の結果は使わず、web の stage で build し直す
-api/src/popin_aladdin_api/static/
+api/src/api/static/
 !web/package.json
 !web/pnpm-lock.yaml
 !web/pnpm-workspace.yaml
@@ -17,7 +17,7 @@ api/src/popin_aladdin_api/static/
 !web/src/**/*.astro
 !web/src/**/*.css
 web/src/api/schema.d.ts
-# 拡張子で許可しても、.gitignore と同じく secret の名前のファイルは渡さない
+# 拡張子で許可しても、.gitignore と同じく secret の名前のファイルと生成物は渡さない
 **/.env
 **/.env.*
 **/*.pem

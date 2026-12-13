@@ -33,11 +33,19 @@ const STATE_BADGE: Record<string, { label: string; className: string }> = {
   },
 };
 
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_PER_HOUR = 3600;
+// URL の query と fragment の始まり。
+const QUERY_OR_FRAGMENT = /[?#]/u;
+
 function formatSeconds(seconds: number): string {
   const whole = Math.floor(seconds);
-  const hours = Math.floor(whole / 3600);
-  const minutes = String(Math.floor((whole % 3600) / 60)).padStart(2, "0");
-  const rest = String(whole % 60).padStart(2, "0");
+  const hours = Math.floor(whole / SECONDS_PER_HOUR);
+  const minutes = String(Math.floor((whole % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE)).padStart(
+    2,
+    "0",
+  );
+  const rest = String(whole % SECONDS_PER_MINUTE).padStart(2, "0");
   return hours > 0 ? `${hours}:${minutes}:${rest}` : `${minutes}:${rest}`;
 }
 
@@ -48,7 +56,7 @@ function mediaName(uri: string | null): string | null {
   }
   const last =
     uri
-      .split(/[?#]/u)[0]
+      .split(QUERY_OR_FRAGMENT)[0]
       ?.split("/")
       .findLast((part) => part !== "") ?? uri;
   try {
@@ -117,7 +125,7 @@ export function NowPlayingPanel({
           icon={RefreshCw}
           disabled={pending}
           title="最新の状態を取り直します"
-          onClick={() => void onReload()}
+          onClick={() => onReload()}
         >
           {pending ? "確認中…" : "更新"}
         </Button>
@@ -173,7 +181,7 @@ export function NowPlayingPanel({
             variant={action.path === "/api/play" ? "primary" : "default"}
             icon={action.icon}
             shape="compact"
-            onClick={() => void send(action)}
+            onClick={() => send(action)}
           >
             {action.label}
           </Button>
@@ -181,12 +189,7 @@ export function NowPlayingPanel({
       </div>
       <div className="grid grid-cols-2 gap-2">
         {TRACK_ACTIONS.map((action) => (
-          <Button
-            key={action.path}
-            icon={action.icon}
-            shape="compact"
-            onClick={() => void send(action)}
-          >
+          <Button key={action.path} icon={action.icon} shape="compact" onClick={() => send(action)}>
             {action.label}
           </Button>
         ))}

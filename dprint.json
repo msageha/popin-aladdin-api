@@ -1,7 +1,9 @@
 {
   "excludes": [
+    "**/node_modules",
+    "**/*-lock.json",
+    "**/pnpm-lock.yaml",
     "mise.lock",
-    "pnpm-lock.yaml",
     "uv.lock"
   ],
   "plugins": [

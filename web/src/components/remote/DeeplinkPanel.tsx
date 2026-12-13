@@ -2,8 +2,9 @@ import { AppWindow } from "lucide-react";
 import { useState } from "react";
 
 import { api, unwrap } from "@/api/client";
-import { Button, Field, INPUT_CLASS, Panel } from "@/components/ui";
+import { Button, Field, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
+import { INPUT_CLASS } from "@/lib/styles";
 
 /** アプリの URL scheme や intent URL (deeplink) を開き、アプリを起動する。 */
 export function DeeplinkPanel() {
@@ -23,7 +24,7 @@ export function DeeplinkPanel() {
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          void operation.send(
+          operation.send(
             () => unwrap(api.POST("/api/deeplink", { body: { url } })),
             "アプリを開く指示を送りました",
           );

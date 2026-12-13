@@ -1,10 +1,10 @@
 from collections.abc import AsyncGenerator
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import Depends, Request
 
-from popin_aladdin_api.device.remote import RemoteClient
-from popin_aladdin_api.device.renderer import RendererClient
+from aladdin.remote import RemoteClient
+from aladdin.renderer import RendererClient
 
 
 async def serialize_device_access(request: Request) -> AsyncGenerator[None]:
@@ -24,11 +24,13 @@ device_lock = Depends(serialize_device_access, scope="function")
 
 
 def get_renderer(request: Request) -> RendererClient:
-    return request.app.state.renderer
+    # app.state は型を持たない入れ物で、main.py の lifespan が RendererClient を入れる。
+    return cast("RendererClient", request.app.state.renderer)
 
 
 def get_remote(request: Request) -> RemoteClient:
-    return request.app.state.remote
+    # app.state は型を持たない入れ物で、main.py の lifespan が RemoteClient を入れる。
+    return cast("RemoteClient", request.app.state.remote)
 
 
 type RendererDep = Annotated[RendererClient, Depends(get_renderer)]

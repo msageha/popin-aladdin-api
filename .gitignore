@@ -25,23 +25,24 @@
 !/dprint.json
 !/typos.toml
 !/renovate.json
-!/.hadolint.yaml
+
 !/Dockerfile
+!/.hadolint.yaml
 !/.dockerignore
 
 !/api/
+!/api/.python-version
 !/api/pyproject.toml
 !/api/uv.lock
-!/api/.python-version
 !/api/src/
 !/api/src/**
 !/api/tests/
 !/api/tests/**
-# mise run build-web が置く web UI の build の結果
-/api/src/popin_aladdin_api/static/*
-!/api/src/popin_aladdin_api/static/.gitkeep
+# web UI のビルド結果は mise run build-web が置く。置き場所のディレクトリだけを .gitkeep で残す。
+/api/src/api/static/*
+!/api/src/api/static/.gitkeep
 
-# node_modules・dist・.astro と、mise run openapi-types が生成する src/api/schema.d.ts は追跡しない
+# node_modules・dist・.astro と、mise run openapi-types が生成する型は追跡しない。
 !/web/
 !/web/package.json
 !/web/pnpm-lock.yaml
@@ -59,7 +60,7 @@
 !/web/src/**/*.css
 /web/src/api/schema.d.ts
 
-# `!/api/src/**` `!/api/tests/**` `!/web/src/**/` で広く許可した配下にも secret・ローカル生成物は入れない
+# `!/api/src/**` `!/api/tests/**` `!/web/src/**/` で広く許可した配下にも secret・生成物・editor の一時ファイルは入れない
 .env
 .env.*
 *.pem
@@ -70,6 +71,12 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .ty_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
 .DS_Store
+Thumbs.db
 *.swp
+*.swo
 *.log

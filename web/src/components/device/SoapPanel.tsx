@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { api, type Schemas, unwrap } from "@/api/client";
-import { Button, INPUT_CLASS, Panel, ResultTable } from "@/components/ui";
+import { Button, Panel, ResultTable } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
+import { INPUT_CLASS } from "@/lib/styles";
 
 const SERVICES = ["AVTransport", "RenderingControl", "ConnectionManager"];
 
@@ -43,6 +44,7 @@ function parseArgs(text: string): { args: Record<string, SoapValue> } | { error:
 
 /** 任意の SOAP アクションを送る。状態を変えうるアクションは、API が confirm を求める。 */
 export function SoapPanel() {
+  const servicesListId = useId();
   const operation = useOperation();
   // 応答には引数が入らないので、送った引数と組で持ち、結果と一緒に見せる。
   const [sent, setSent] = useState<{
@@ -89,14 +91,14 @@ export function SoapPanel() {
         <div className="flex gap-2">
           <input
             type="text"
-            list="soap-services"
+            list={servicesListId}
             required={true}
             value={service}
             aria-label="service"
             className={INPUT_CLASS}
             onChange={(event) => setService(event.currentTarget.value)}
           />
-          <datalist id="soap-services">
+          <datalist id={servicesListId}>
             {SERVICES.map((name) => (
               <option key={name} value={name} />
             ))}

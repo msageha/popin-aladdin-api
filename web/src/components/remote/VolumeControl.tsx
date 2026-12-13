@@ -69,7 +69,7 @@ export function VolumeControl({
     if (!element) {
       return;
     }
-    const onCommit = () => void commitRef.current(element.valueAsNumber);
+    const onCommit = () => commitRef.current(element.valueAsNumber);
     element.addEventListener("change", onCommit);
     return () => element.removeEventListener("change", onCommit);
   }, []);
@@ -133,7 +133,7 @@ export function VolumeControl({
           variant={muted ? "primary" : "default"}
           // 再生の状態を取得し直すまでは、ミュートの表示と送る値が古いので押させない。
           disabled={status === undefined || statusPending || operation.pending}
-          onClick={() => void toggleMute(!muted)}
+          onClick={() => toggleMute(!muted)}
         >
           ミュート
         </Button>
@@ -141,7 +141,7 @@ export function VolumeControl({
           shape="compact"
           icon={Minus}
           aria-label="音量を下げる"
-          onClick={() => void step(-VOLUME_STEP)}
+          onClick={() => step(-VOLUME_STEP)}
         >
           下げる
         </Button>
@@ -149,7 +149,7 @@ export function VolumeControl({
           shape="compact"
           icon={Plus}
           aria-label="音量を上げる"
-          onClick={() => void step(VOLUME_STEP)}
+          onClick={() => step(VOLUME_STEP)}
         >
           上げる
         </Button>

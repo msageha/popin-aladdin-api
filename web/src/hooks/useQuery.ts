@@ -49,7 +49,7 @@ export function useQuery<T>(): QueryState<T> & {
     const id = latest.current;
     const shown = new Promise<void>((resolve) => waiting.current.push(resolve));
     setState((previous) => ({ ...previous, error: null, pending: true }));
-    void (async () => {
+    (async () => {
       let next: QueryState<T>;
       try {
         next = { data: await load(signal), error: null, pending: false };

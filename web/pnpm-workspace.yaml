@@ -4,6 +4,8 @@ minimumReleaseAge: 10080
 # 公開元の証明 (trusted publishing・provenance) が前のバージョンより弱くなったバージョンは入れない。乗っ取られたパッケージの公開でよく起きる。
 trustPolicy: no-downgrade
 
-# package.json の engines.node に合わない Node と、peer dependency の範囲から外れた組み合わせでは install を止める。
+# pnpm は既定では、package.json の engines.node に合わない Node でも install を止めない。
 engineStrict: true
+
+# pnpm は既定では、peer dependency の範囲から外れた組み合わせを警告するだけで install を続ける。
 strictPeerDependencies: true
