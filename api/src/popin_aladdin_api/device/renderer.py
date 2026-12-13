@@ -11,7 +11,7 @@ import contextlib
 import socket
 from collections.abc import Mapping
 from http import HTTPStatus
-from typing import Any, Self
+from typing import Self
 from urllib.parse import urljoin
 
 import httpx
@@ -30,8 +30,10 @@ from popin_aladdin_api.device.models import (
     ProtocolInfo,
     RendererStatus,
     TransportInfo,
+    VolumeAdjustment,
 )
 from popin_aladdin_api.device.upnp import (
+    SoapValue,
     build_didl_metadata,
     build_envelope,
     format_duration,
@@ -198,7 +200,7 @@ class RendererClient:
         return (url, description) if AV_TRANSPORT in description.services else None
 
     async def invoke(
-        self, service: str, *, action: str, args: Mapping[str, Any]
+        self, service: str, *, action: str, args: Mapping[str, SoapValue]
     ) -> dict[str, str]:
         """``service`` の SOAP ``action`` を呼び、出力引数を返す。"""
         description = await self.discover()
@@ -239,7 +241,7 @@ class RendererClient:
         *,
         service: str,
         action: str,
-        args: Mapping[str, Any],
+        args: Mapping[str, SoapValue],
     ) -> dict[str, str]:
         target = description.services.get(service)
         if target is None:
@@ -280,7 +282,14 @@ class RendererClient:
         except httpx.InvalidURL as err:
             raise AladdinError(f"invalid URL in device description: {url!r}") from err
         try:
-            return await self._http.send(request)
+            # httpx の timeout は接続・送信・受信の各段の待ちを個別に区切るだけで、少しずつ届き続ける応答は
+            # 打ち切らない。呼び出し側はデバイスのロックを持っているので、redirect を含む応答の受信完了までを区切る。
+            async with asyncio.timeout(self._timeout):
+                return await self._http.send(request)
+        except TimeoutError as err:
+            raise AladdinConnectionError(
+                f"no complete reply from popIn Aladdin at {url} within {self._timeout}s"
+            ) from err
         except httpx.ConnectError as err:
             # redirect の先に接続できなかったときは、元の要求はデバイスに届いている
             error = (
@@ -359,6 +368,18 @@ class RendererClient:
     async def get_mute(self) -> bool:
         result = await self.invoke(RENDERING_CONTROL, action="GetMute", args=_MASTER)
         return _bool(result, name="CurrentMute")
+
+    async def adjust_volume(self, delta: int) -> VolumeAdjustment:
+        """
+        音量を ``delta`` だけ変える (0..MAX_VOLUME に収める)。
+
+        取得から設定までの間に別の変更が入ると、その変更を上書きする。呼び出し側で、ほかの音量の操作と直列にする。
+        """
+        previous = await self.get_volume()
+        volume = min(MAX_VOLUME, max(0, previous + delta))
+        if volume != previous:
+            await self.set_volume(volume)
+        return VolumeAdjustment(previous=previous, volume=volume)
 
     async def status(self) -> RendererStatus:
         # 先に device description を取得する。見つからないときに、各呼び出しが順にポートを探し直さないため。
@@ -446,7 +467,7 @@ class RendererClient:
         await self.invoke(
             RENDERING_CONTROL,
             action="SetMute",
-            args={**_MASTER, "DesiredMute": int(mute)},
+            args={**_MASTER, "DesiredMute": mute},
         )
 
 

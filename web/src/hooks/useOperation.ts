@@ -4,6 +4,7 @@ import { ApiError } from "@/api/client";
 import { useFlash } from "@/hooks/useFlash";
 
 // ページ内のすべての操作が共有する送信の列。
+// 前の操作の失敗は各 send が受け取るので、列そのものは失敗で終わらない。
 let queue: Promise<unknown> = Promise.resolve();
 
 /**
@@ -32,7 +33,7 @@ export function useOperation() {
     ) => {
       setError(null);
       setInFlight((count) => count + 1);
-      const result = queue.then(call, call);
+      const result = queue.then(call);
       queue = result.catch(() => undefined);
       try {
         const value = await result;

@@ -113,7 +113,7 @@ healthcheck:
 | サーバーの状態   | `GET /health` (デバイスには触れない)                                                                            |
 | 再生状態の取得   | `GET /status` (まとめて取得) `/info` `/transport` `/position` `/media` `/protocol-info`                         |
 | 再生の操作       | `POST /play` `/pause` `/stop` `/next` `/previous` `/seek` `/play-mode` `/cast`                                  |
-| 音量・ミュート   | `GET` / `POST /volume` `/mute`                                                                                  |
+| 音量・ミュート   | `GET` / `POST /volume` `/mute`、`POST /volume/adjust` (今の音量から相対的に変える)                              |
 | ライト           | `POST /light`                                                                                                   |
 | キー・文字入力   | `POST /key` `/keyboard` `/voice`、`GET /remote/buttons` (使えるボタン名の一覧)                                  |
 | アプリの起動     | `POST /deeplink`                                                                                                |
@@ -156,6 +156,7 @@ curl -X POST http://127.0.0.1:8000/api/deeplink -H 'Content-Type: application/js
 | Status | 意味                                                                                                                                             |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 400    | `confirm: true` が要る操作に付いていない                                                                                                         |
+| 403    | ブラウザが別の origin のページから送った、状態を変えるリクエスト (`Origin` のホストとポートが `Host` と違う)                                     |
 | 422    | リクエストが不正 (未知のボタン名・範囲外の音量・`"35"` や `true` を数値の項目に送るなどの型の違い)。`detail` には送った値を含めない              |
 | 502    | デバイスがエラーや想定外の応答を返した。SOAP fault なら body に `fault_code` (SOAP faultcode) と `upnp_error_code` (UPnPError errorCode) を含む  |
 | 504    | デバイスに接続できない・通信が途中で切れた・タイムアウトした。`/api/capture`・`/api/remote/device` では、UDP の応答が `TIMEOUT` 秒以内に届かない |
@@ -166,6 +167,7 @@ curl -X POST http://127.0.0.1:8000/api/deeplink -H 'Content-Type: application/js
   ファームウェアの更新で動かなくなることがあります。
 - UDP で送るだけの操作 (`/api/key`・`/api/memory/free`・`/api/power/off`) は、デバイスが応答しなくても 200 を返します。
 - デバイスへの操作は 1 つずつ順に実行します。この直列化はプロセスの中でだけ効くので、uvicorn は 1 プロセス (`--workers 1`) で動かしてください。
+- 状態を変えるリクエストは、ブラウザが付ける `Origin` が `Host` と違うと 403 にします (別のサイトのページからの操作を防ぐため)。リバースプロキシを置くときは、`Host` をブラウザが送ったまま転送してください (nginx なら `proxy_set_header Host $http_host;`)。
 - デバイスの UPnP の情報は起動中キャッシュします。デバイスを入れ替えたらサーバーを再起動してください。
 
 ## 開発

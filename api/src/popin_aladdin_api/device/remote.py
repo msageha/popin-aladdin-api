@@ -142,15 +142,15 @@ class RemoteClient:
         discovery_udp_port: int,
         timeout: float,
     ) -> None:
-        self.host = host
-        self.tcp_port = tcp_port
-        self.udp_port = udp_port
-        self.cmd_udp_port = cmd_udp_port
-        self.reply_udp_port = reply_udp_port
-        self.discovery_udp_port = discovery_udp_port
-        self.timeout = timeout
+        self._host = host
+        self._tcp_port = tcp_port
+        self._udp_port = udp_port
+        self._cmd_udp_port = cmd_udp_port
+        self._reply_udp_port = reply_udp_port
+        self._discovery_udp_port = discovery_udp_port
+        self._timeout = timeout
         # 公式アプリは端末ごとの UUID を Version ハンドシェイクで送る。ここではプロセスごとに変える。
-        self.client_id = str(uuid.uuid4())
+        self._client_id = str(uuid.uuid4())
 
     async def ping(self) -> None:
         """TCP の疎通確認。heartbeat 応答が返らなければ AladdinConnectionError。"""
@@ -251,7 +251,7 @@ class RemoteClient:
             {
                 "code": 10,
                 "type": "JSON",
-                "deviceId": self.client_id,
+                "deviceId": self._client_id,
                 "sdkInt": 0,
                 "serverAccess": False,
                 "freeSpace": 0,
@@ -271,8 +271,8 @@ class RemoteClient:
         # 名前で指定された host は IPv6 が先に解決されうるが、キーは IPv4 の LAN 経路にしか届かない。
         device_ip = await self._resolve_host()
         async with self._udp(
-            f"key port {self.host}:{self.udp_port}",
-            remote_addr=(device_ip, self.udp_port),
+            f"key port {self._host}:{self._udp_port}",
+            remote_addr=(device_ip, self._udp_port),
         ) as (udp, _):
             if key in HARDWARE_KEY_CODES:
                 udp.sendto(f"KEYPRESSES:{HARDWARE_KEY_CODES[key]}".encode())
@@ -319,7 +319,7 @@ class RemoteClient:
         if not isinstance(image_path, str) or not image_path:
             raise AladdinError(f"screenshot reply has no imagePath: {payload!r}")
         # デバイスは自身の IP を入れる位置を Java の %s で返す。
-        return image_path.replace("%s", self.host, 1)
+        return image_path.replace("%s", self._host, 1)
 
     async def device_info(self) -> RemoteDeviceInfo:
         """前面アプリなど実行時の情報を得る (controlCmd mode 32 → action 30410)。"""
@@ -331,23 +331,24 @@ class RemoteClient:
     async def discover(self, wait: float) -> list[DiscoveredDevice]:
         """LAN にブロードキャストし、``wait`` 秒の間に応答した Aladdin を返す。設定した host には依存しない。"""
         request = (b"aladdin" + bytes([_DISCOVERY_KIND_REQUEST])).ljust(1024, b"\0")
-        found: dict[str | None, DiscoveredDevice] = {}
+        found: dict[str, DiscoveredDevice] = {}
         async with self._udp(
-            f"discovery port {self.discovery_udp_port}",
+            f"discovery port {self._discovery_udp_port}",
             # 応答は各デバイスからこのソケットへ unicast で届くので、すべての interface で受ける。
             local_addr=("0.0.0.0", 0),  # noqa: S104
             allow_broadcast=True,
         ) as (udp, protocol):
-            udp.sendto(request, ("255.255.255.255", self.discovery_udp_port))
+            udp.sendto(request, ("255.255.255.255", self._discovery_udp_port))
             deadline = time.monotonic() + wait
             while (remaining := deadline - time.monotonic()) > 0:
                 try:
                     async with asyncio.timeout(remaining):
-                        data, _ = await protocol.received.get()
+                        data, sender = await protocol.received.get()
                 except TimeoutError:
                     break
                 if (device := _parse_discovery_reply(data)) is not None:
-                    found.setdefault(device.ip_address, device)
+                    # 自身の IP を返さない応答も、送信元ごとに別のデバイスとして数える。
+                    found.setdefault(device.ip_address or sender, device)
         return list(found.values())
 
     async def _control_command(
@@ -363,14 +364,14 @@ class RemoteClient:
         device_ip = await self._resolve_host()
         # 応答は送信元ポートではなく固定の 16751 に届きうるので、そのポートに bind して送る。
         async with self._udp(
-            f"command port {self.host}:{self.cmd_udp_port}",
-            local_addr=("0.0.0.0", self.reply_udp_port),  # noqa: S104
+            f"command port {self._host}:{self._cmd_udp_port}",
+            local_addr=("0.0.0.0", self._reply_udp_port),  # noqa: S104
         ) as (udp, protocol):
-            udp.sendto(json.dumps(payload).encode(), (device_ip, self.cmd_udp_port))
+            udp.sendto(json.dumps(payload).encode(), (device_ip, self._cmd_udp_port))
             if reply_action is None:
                 return {}
             try:
-                async with asyncio.timeout(self.timeout):
+                async with asyncio.timeout(self._timeout):
                     while True:
                         data, sender = await protocol.received.get()
                         # 公式アプリと同じく、対象デバイス以外から届いた応答は無視する。
@@ -396,19 +397,21 @@ class RemoteClient:
             except TimeoutError as err:
                 raise AladdinConnectionError(
                     f"no reply (action {reply_action}) from popIn Aladdin "
-                    f"{self.host}:{self.cmd_udp_port} within {self.timeout}s"
+                    f"{self._host}:{self._cmd_udp_port} within {self._timeout}s"
                 ) from err
 
     async def _resolve_host(self) -> str:
         """host を IPv4 アドレスにする。datagram transport の sendto にホスト名を渡すと同期の名前解決で event loop が止まるので、先に非同期で解決する。"""
         loop = asyncio.get_running_loop()
         try:
-            infos = await loop.getaddrinfo(
-                self.host, None, family=socket.AF_INET, type=socket.SOCK_DGRAM
-            )
+            async with asyncio.timeout(self._timeout):
+                infos = await loop.getaddrinfo(
+                    self._host, None, family=socket.AF_INET, type=socket.SOCK_DGRAM
+                )
+        # 時間切れの TimeoutError も OSError の subclass。
         except OSError as err:
             raise AladdinConnectionError(
-                f"cannot resolve popIn Aladdin host {self.host!r}: {err}"
+                f"cannot resolve popIn Aladdin host {self._host!r}: {err}"
             ) from err
         return str(infos[0][4][0])
 
@@ -423,8 +426,10 @@ class RemoteClient:
         """
         body = b""
         try:
-            async with asyncio.timeout(self.timeout):
-                reader, writer = await asyncio.open_connection(self.host, self.tcp_port)
+            async with asyncio.timeout(self._timeout):
+                reader, writer = await asyncio.open_connection(
+                    self._host, self._tcp_port
+                )
                 try:
                     for frame in frames:
                         writer.write(frame)
@@ -441,7 +446,7 @@ class RemoteClient:
         except (OSError, TimeoutError, asyncio.IncompleteReadError) as err:
             raise AladdinConnectionError(
                 f"cannot reach popIn Aladdin control port "
-                f"{self.host}:{self.tcp_port}: {err}"
+                f"{self._host}:{self._tcp_port}: {err}"
             ) from err
         if reply is None or not body:
             return {}
@@ -484,13 +489,13 @@ class RemoteClient:
             # bind する次のコマンドが Address already in use になり、失敗を返した後に
             # コマンドが遅れて届きうる。待機が中断されたら排出も止める。
             try:
-                async with asyncio.timeout(self.timeout):
+                async with asyncio.timeout(self._timeout):
                     await protocol.closed.wait()
             except TimeoutError as err:
                 transport.abort()
                 raise AladdinConnectionError(
                     f"cannot send to popIn Aladdin {target}: "
-                    f"socket did not close within {self.timeout}s"
+                    f"socket did not close within {self._timeout}s"
                 ) from err
             except BaseException:
                 transport.abort()

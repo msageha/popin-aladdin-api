@@ -83,7 +83,8 @@ function messageOf(status: number, detail: string): string {
     case HTTP_UNPROCESSABLE_CONTENT:
       return `入力の値を確かめてください (${detail})`;
     case HTTP_BAD_GATEWAY:
-      return `デバイスが操作を受け付けませんでした (${detail})`;
+      // デバイスが操作を拒んだ・想定外の応答を返した・API が要るサービスをデバイスが持たない、のいずれもある。
+      return `デバイスとのやり取りでエラーになりました (${detail})`;
     case HTTP_GATEWAY_TIMEOUT:
       return `デバイスが応答しません。電源とネットワークを確かめてください (${detail})`;
     default:

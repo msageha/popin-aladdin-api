@@ -12,7 +12,7 @@ interface QueryState<T> {
  * 最後に送った照会の結果だけを見せる (先に送った照会の応答が後から届いても、成功・失敗とも捨てる)。
  * 最後に送った照会が失敗したら前の結果を消し、古い結果を今の結果と取り違えないようにする。
  * 照会は、画面を離れたら `signal` で打ち切る。
- * `run` は、その照会か、後から送った照会の結果を画面に出したら解決する (先に送った照会の応答を待たない)。
+ * `run` は、その照会か、後から送った照会の結果を state に入れたら解決する (先に送った照会の応答を待たない)。
  */
 export function useQuery<T>(): QueryState<T> & {
   run: (load: (signal: AbortSignal) => Promise<T>) => Promise<void>;
