@@ -259,7 +259,7 @@ PR は毎週月曜 9 時前 (Asia/Tokyo) の時間帯に作られ、開いたま
 | そのほかの major の更新                                                                                                                                                                                                                                                                                                     | 個別                        | 人手でレビューして merge する                                              |
 
 - 版の変わらない digest の更新は、tag を別の commit や image に付け替えたときに起きます。乗っ取られた action やイメージの公開でもこの形になるので、自動では merge しません。
-- node・pnpm は `mise.toml` と `Dockerfile` を Renovate が別々に選ぶので、片方だけが 7 日の猶予を満たした週は片方だけが上がります。その PR は docker-pins の検査で CI が失敗して自動では merge されず、もう片方も上がる次の更新で通ります。
+- node・pnpm は `mise.toml` と `Dockerfile` を Renovate が別々に選ぶので、片方だけが 7 日の猶予を満たした週は片方だけが上がります。その PR は docker-pins の検査で CI が失敗して自動では merge されず、両方が同じ版に揃った更新で通ります。
 - GHCR・GCR のベースイメージ (uv・distroless) は、Renovate が公開日時を取得できないので、7 日の猶予を置けません。公開日時が無くても PR を作り (`minimumReleaseAgeBehaviour: timestamp-optional`)、自動では merge しません。
 - イメージの Python の patch version (と同梱の OpenSSL 等) は uv の版で決まり、uv の更新で変わることがあります。
 - lockfile の再解決には公開日時が無いので、7 日の猶予は `pyproject.toml` の `exclude-newer` と `web/pnpm-workspace.yaml` の `minimumReleaseAge` で守ります。`mise.toml` のツールは exact version なので、`mise.lock` の再解決は行いません。
