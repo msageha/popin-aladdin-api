@@ -3,7 +3,7 @@
 popIn Aladdin (天井照明付きプロジェクター) を同一 LAN から操作する REST サーバー (FastAPI + pydantic、Python 3.14、uv)。
 UPnP/DLNA MediaRenderer (SOAP) と独自制御プロトコル (TCP / UDP) をラップする。
 使い方とエンドポイントは README.md、開発の手順・CI・リポジトリ設定は docs/development.md、プロトコルの詳細は docs/protocol.md を参照する。
-API サーバーの Python のプロジェクト (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`・`tests/`) と Docker イメージの定義 (`Dockerfile`・`Dockerfile.dockerignore`、build context はリポジトリのルート) は `api/` の下にある。以下でこれらと `.venv` を指すパスは `api/` からの相対パス。
+API サーバーの Python のプロジェクト (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`・`tests/`) は `api/` の下にある。以下でこれらと `.venv` を指すパスは `api/` からの相対パス。
 ブラウザで操作する Web UI (Astro + React、pnpm) は `web/` の下にあり、build した静的ファイルを API サーバーが `/static/` で配信する (`/` は `/static/` へ redirect する)。
 Python を扱う mise task (`dev`・`test`・`lint`・`format`・`clean`) は mise が `api/` を作業ディレクトリにして実行する。以下のコマンドはリポジトリのルートから実行する (`--project api` はルートからの相対パス)。
 
@@ -16,7 +16,7 @@ Python を扱う mise task (`dev`・`test`・`lint`・`format`・`clean`) は mi
 - `mise run build-web`: Web UI を build して `src/popin_aladdin_api/static/` (`.gitkeep` 以外は追跡しない) に置く。`mise run dev-web` は `/api` を `mise run dev` の API サーバーへ転送する開発サーバー。Web UI の動作は、`tests/harness.py` の fake のデバイスにつないだ API サーバーで確かめる (`mise.toml` の接続先は実機)。
 - `mise run test`: coverage 付き pytest (xdist で並列)。テストは機能ごとの e2e で、worker ごとに `uvicorn popin_aladdin_api.main:app` を subprocess で起動し、localhost の fake のデバイス (`tests/harness.py`) につなぐ。実機には触れない。入力の全域で成り立つ契約は Hypothesis の property で書き、src の内部を直接 import・patch しない。
 - `mise run pre-commit`: commit 時の hook (dprint・jactionlint・zizmor・hadolint・typos・ruff の整形・lint・gitleaks 等) を全追跡ファイルに実行する (CI の `prek` job は zizmor を online audit 込みの別 step で、gitleaks を `gitleaks` job で実行する)。整形の hook はファイルを書き換える。zizmor の online audit は token があるときだけ走る (docs/development.md「pre-commit hooks」)。
-- `mise run check-image`: Docker イメージを `popin-aladdin-api:latest` として build し、ダミーの設定・read-only・capability なしで起動して `/api/health` と Web UI (`/` から redirect した先の HTML と、それが読む JS) の応答を確かめる (CI の `image` job が amd64 / arm64 で同じ task を実行する)。image の build の入力 (`Dockerfile`・`Dockerfile.dockerignore`・`.python-version`・`pyproject.toml`・`uv.lock`・`src/`・`web/`) か、この task を変えたら実行する。Docker を使えない環境では、その変更を含む commit で走った PR の `image` job の結果で確かめ、無ければ未検証と報告する。ランナーは distroless で shell が無いので、中は `docker run --rm --entrypoint python popin-aladdin-api:latest -c '<code>'` で調べる。
+- `mise run check-image`: Docker イメージを `popin-aladdin-api:latest` として build し、ダミーの設定・read-only・capability なしで起動して `/api/health` と Web UI (`/` から redirect した先の HTML と、それが読む JS) の応答を確かめる (CI の `image` job が amd64 / arm64 で同じ task を実行する)。image の build の入力 (`Dockerfile`・`.dockerignore`・`.python-version`・`pyproject.toml`・`uv.lock`・`src/`・`web/`) か、この task を変えたら実行する。Docker を使えない環境では、その変更を含む commit で走った PR の `image` job の結果で確かめ、無ければ未検証と報告する。ランナーは distroless で shell が無いので、中は `docker run --rm --entrypoint python popin-aladdin-api:latest -c '<code>'` で調べる。
 - `mise run docs`: `mise.toml` の tasks を変更したあと README のタスク一覧を同期する。
 - git hook: commit 時は整形の hook と lint、push 時は test が走る (対象のファイルが変わったときだけ。docs/development.md「pre-commit hooks」)。main を checkout しているときの commit は `no-commit-to-branch` hook が止める (`mise run pre-commit` はこの hook を除く)。commit 時の hook がファイルを書き換えると、その commit は失敗する。書き換えた差分を見直し、stage し直してから commit し直す。
 
@@ -33,7 +33,7 @@ Python を扱う mise task (`dev`・`test`・`lint`・`format`・`clean`) は mi
 - 層の依存は `pyproject.toml` の `[tool.importlinter]` が検査する。`popin_aladdin_api` の中は `main` → `api` → `settings` → `device` の向きにだけ依存し (途中の層は飛ばしてよい。`api` と `device` の中の層は契約の `layers` を見る。`|` で並べた同じ層のモジュールどうしは import できない)、fastapi は `main`・`api`、httpx は `device.renderer`、pydantic_settings は `settings` だけが直接 import できる。`popin_aladdin_api`・`api`・`device` の直下にモジュールを足したら、`exhaustive = true` の契約の `layers` にも足す (足さないと lint-imports が失敗する)。
 - `.gitignore` はホワイトリスト方式。新しいファイルを追跡するときは対応する `!` の行を追記する。
 - ツールは `mise.toml` に exact version で pin し、変更したら `mise lock` で `mise.lock` を追従させる。Python パッケージは `pyproject.toml` と `uv.lock` で固定し、`uv run --locked` で実行する。依存を変えたら `mise exec -- uv lock --project api` で `uv.lock` を更新し、同じ commit に含める。`uv.lock` の取得元は `pyproject.toml` の `[[tool.uv.index]]` (`pypi.flatt.tech`) で、`UV_DEFAULT_INDEX`・`UV_INDEX` を設定した環境では変わりうるので、更新後に `uv.lock` の `registry` が変わっていないことを確かめる。Python 本体は `.python-version` (3.14) を uv が取得し、手元・CI・Docker の build で同じ minor を使う。minor は Renovate の対象外で、依存とツールの対応を確かめてから手で上げる。
-- Web UI の依存は `web/package.json` と `web/pnpm-lock.yaml` で固定し (`mise exec -- pnpm --dir web add <package>` で更新)、`web/pnpm-workspace.yaml` の `minimumReleaseAge` で公開から 7 日未満の版を入れない。`api/Dockerfile` の node のイメージと `pnpm@<版>` は `mise.toml` の node・pnpm と同じ版にする (Renovate は 1 つの PR で更新する)。
+- Web UI の依存は `web/package.json` と `web/pnpm-lock.yaml` で固定し (`mise exec -- pnpm --dir web add <package>` で更新)、`web/pnpm-workspace.yaml` の `minimumReleaseAge` で公開から 7 日未満の版を入れない。`Dockerfile` の node のイメージと `pnpm@<版>` は `mise.toml` の node・pnpm と同じ版にする (Renovate は 1 つの PR で更新する)。
 - workflow の `uses:` は commit SHA で固定し、バージョンをコメントで併記する。
 - コメント・ドキュメントは日本語で書き、技術用語・識別子は原語のまま使う。例外メッセージ・ログは英語。
 
