@@ -15,9 +15,7 @@ import {
 
 import { api, type Schemas, unwrap } from "@/api/client";
 import { Button, Panel } from "@/components/ui";
-import { useFlash } from "@/hooks/useFlash";
-import { useRequest } from "@/hooks/useRequest";
-import { inOrder } from "@/lib/inOrder";
+import { useOperation } from "@/hooks/useOperation";
 import { entriesOf } from "@/lib/records";
 
 type LightGroup = "power" | "brightness" | "color" | "mode";
@@ -46,19 +44,20 @@ const GROUP_LABEL: Record<Exclude<LightGroup, "power">, string> = {
 };
 
 export function LightPanel() {
-  const request = useRequest<unknown>({ operations: true });
-  const [notice, flash] = useFlash();
+  const operation = useOperation();
   const buttons = entriesOf(LIGHT_BUTTONS);
 
-  const press = async (button: Schemas["LightButton"]) => {
-    const sent = await request.run(() =>
-      inOrder(() => unwrap(api.POST("/api/light", { body: { button } }))),
+  const press = (button: Schemas["LightButton"]) => {
+    const { label } = LIGHT_BUTTONS[button];
+    return operation.send(
+      () => unwrap(api.POST("/api/light", { body: { button } })),
+      `「${label}」を送りました`,
+      label,
     );
-    flash(sent ? `「${LIGHT_BUTTONS[button].label}」を送りました` : null);
   };
 
   return (
-    <Panel title="ライト" icon={Lightbulb} error={request.error} notice={notice}>
+    <Panel title="ライト" icon={Lightbulb} error={operation.error} notice={operation.notice}>
       <div className="grid grid-cols-2 gap-3">
         {buttons
           .filter(([, { group }]) => group === "power")

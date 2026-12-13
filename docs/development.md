@@ -86,9 +86,10 @@ web/
     pages/             index.astro (リモコン)・device.astro (くわしい情報: 接続の確認と診断)
     layouts/           共通のヘッダー
     components/        remote/・device/ がページごとのパネル、ui.tsx が共通の部品
-    hooks/useRequest.ts  API の呼び出しの結果・失敗・送信中の状態
+    hooks/useQuery.ts  状態を変えない照会の結果・失敗・送信中の状態
+    hooks/useOperation.ts  デバイスを操作するリクエストを操作した順に送り、失敗・送信中・届いた知らせを持つ
     hooks/useFlash.ts  操作が届いたことを数秒だけ見せる知らせ
-    lib/inOrder.ts     デバイスを操作するリクエストを、画面で操作した順に 1 つずつ送る
+    lib/records.ts     API の列挙型をキーにした Record のキーと組を、キーの型のまま取り出す
     api/client.ts      openapi-fetch の client と、失敗を画面の文言にする処理
     api/schema.d.ts    mise run openapi-types が API の OpenAPI から生成する型 (追跡しない)
 ```
@@ -102,7 +103,7 @@ flowchart LR
 ```
 
 - API の要求と応答の型は OpenAPI から生成し、ボタンのラベルなどは API の列挙型 (`LightButton`・`ProjectorKey`・`PlayMode`) をキーにした `Record` で持ちます。API の変更で web UI が合わなくなると、`mise run lint-web` (型を生成し直してから検査する) が失敗します。
-- デバイスを操作するリクエストは `inOrder` で操作した順に送ります。API はリクエストを受け付けた順に処理しますが、ブラウザは並行して送ったリクエストの到着順を保証しないので、「下」→「決定」のような操作の順が入れ替わらないようにします。
+- デバイスを操作するリクエストは `useOperation` が、ページ内のすべてのパネルを通して操作した順に 1 つずつ送ります。API はリクエストを受け付けた順に処理しますが、ブラウザは並行して送ったリクエストの到着順を保証しないので、「下」→「決定」のような操作の順が入れ替わらないようにします。
 - 開発中は `mise run dev` (API サーバー) と `mise run dev-web` を並べて起動し、`http://localhost:4321/static/` を開きます。dev サーバーは `/api` を API サーバーへ転送し、コードの変更をすぐ反映します。
 - Docker のイメージは、node の stage で `web/` を build し、パッケージの `static/` に入れます。手元の `mise run build-web` の結果は使いません。
 

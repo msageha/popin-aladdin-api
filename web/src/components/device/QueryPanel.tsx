@@ -1,5 +1,5 @@
 import { Button, Panel, ResultTable } from "@/components/ui";
-import { useRequest } from "@/hooks/useRequest";
+import { useQuery } from "@/hooks/useQuery";
 
 /** 「見る」で値を取りに行き、項目の表で見せる。デバイスに問い合わせるので、開いただけでは取りに行かない。 */
 export function QueryPanel({
@@ -9,19 +9,19 @@ export function QueryPanel({
   title: string;
   load: (signal: AbortSignal) => Promise<object>;
 }) {
-  const request = useRequest<object>();
+  const query = useQuery<object>();
 
   return (
     <Panel
       title={title}
-      error={request.error}
+      error={query.error}
       actions={
-        <Button disabled={request.pending} onClick={() => request.run(load)}>
-          {request.pending ? "確認中…" : "見る"}
+        <Button disabled={query.pending} onClick={() => query.run(load)}>
+          {query.pending ? "確認中…" : "見る"}
         </Button>
       }
     >
-      {request.data ? <ResultTable value={request.data} /> : null}
+      {query.data ? <ResultTable value={query.data} /> : null}
     </Panel>
   );
 }

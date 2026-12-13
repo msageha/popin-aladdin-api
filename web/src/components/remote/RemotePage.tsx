@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "@/api/client";
 import { CapturePanel } from "@/components/remote/CapturePanel";
@@ -11,7 +11,8 @@ import { PlaybackOptionsPanel } from "@/components/remote/PlaybackOptionsPanel";
 import { PowerPanel } from "@/components/remote/PowerPanel";
 import { TextPanel } from "@/components/remote/TextPanel";
 import { useHydrated } from "@/hooks/useHydrated";
-import { useRequest } from "@/hooks/useRequest";
+import { operationsSettled } from "@/hooks/useOperation";
+import { useQuery } from "@/hooks/useQuery";
 
 /**
  * よく使う操作 (リモコン・ライト・再生と音量・文字入力) を上に大きく置き、
@@ -20,13 +21,27 @@ import { useRequest } from "@/hooks/useRequest";
 export function RemotePage() {
   // React が動き出すまでは操作させない (その間にフォームを送ると、ページが読み直されて入力が消える)。
   const hydrated = useHydrated();
-  const status = useRequest<Schemas["RendererStatus"]>();
+  const status = useQuery<Schemas["RendererStatus"]>();
   const { run } = status;
+  const scheduledReload = useRef<Promise<void> | null>(null);
+  // 取り直しを予約してから結果を見せるまでの数。待っている間も、古い状態で操作させない (ミュートの切り替えなど)。
+  const [reloading, setReloading] = useState(0);
   // 再生と音量の操作の後に、結果を見せるために取得し直す。取得し終えたら解決する。
-  const reloadStatus = useCallback(
-    () => run((signal) => unwrap(api.GET("/api/status", { signal }))),
-    [run],
-  );
+  // 状態の照会は操作と同じくデバイスを占有するので、続けて操作したときは送信の列が空になってから 1 回だけ取る。
+  const reloadStatus = useCallback(() => {
+    scheduledReload.current ??= (async () => {
+      setReloading((count) => count + 1);
+      try {
+        await operationsSettled();
+        // ここから後に頼まれた取り直しは、この照会の後に終わった操作の結果を見せるため、別に取る。
+        scheduledReload.current = null;
+        await run((signal) => unwrap(api.GET("/api/status", { signal })));
+      } finally {
+        setReloading((count) => count - 1);
+      }
+    })();
+    return scheduledReload.current;
+  }, [run]);
 
   useEffect(() => {
     void reloadStatus();
@@ -42,7 +57,7 @@ export function RemotePage() {
         <NowPlayingPanel
           status={status.data}
           error={status.error}
-          pending={status.pending}
+          pending={status.pending || reloading > 0}
           onReload={reloadStatus}
         />
         <TextPanel />

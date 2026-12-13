@@ -2,26 +2,26 @@ import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "@/api/client";
 import { Button, INPUT_CLASS, Panel, ResultTable } from "@/components/ui";
-import { useRequest } from "@/hooks/useRequest";
+import { useQuery } from "@/hooks/useQuery";
 
 /** Android の package 名で、アプリがインストールされているかと版を調べる。 */
 export function AppInfoPanel() {
   // 照会中に入力欄を書き換えても取り違えないよう、結果は照会した package 名と組で持つ。
-  const request = useRequest<{ queried: string; info: Schemas["RemoteAppInfo"] }>();
+  const query = useQuery<{ queried: string; info: Schemas["RemoteAppInfo"] }>();
   const [packageName, setPackageName] = useState("");
 
   return (
     <Panel
       title="アプリが入っているか調べる"
       description="Android の package 名で調べます。"
-      error={request.error}
+      error={query.error}
     >
       <form
         className="flex gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           const queried = packageName;
-          void request.run(async (signal) => ({
+          void query.run(async (signal) => ({
             queried,
             info: await unwrap(
               api.GET("/api/remote/apps/{package}", {
@@ -44,14 +44,14 @@ export function AppInfoPanel() {
           className={INPUT_CLASS}
           onChange={(event) => setPackageName(event.currentTarget.value)}
         />
-        <Button type="submit" disabled={request.pending}>
+        <Button type="submit" disabled={query.pending}>
           調べる
         </Button>
       </form>
-      {request.data ? (
+      {query.data ? (
         <>
-          <p className="font-medium">{request.data.queried} の結果</p>
-          <ResultTable value={request.data.info} />
+          <p className="font-medium">{query.data.queried} の結果</p>
+          <ResultTable value={query.data.info} />
         </>
       ) : null}
     </Panel>

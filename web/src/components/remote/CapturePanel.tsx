@@ -3,18 +3,18 @@ import { useState } from "react";
 
 import { api, unwrap } from "@/api/client";
 import { Button, Panel } from "@/components/ui";
-import { useRequest } from "@/hooks/useRequest";
-import { inOrder } from "@/lib/inOrder";
+import { useOperation } from "@/hooks/useOperation";
 
 export function CapturePanel() {
-  const request = useRequest<string>();
-  const imageUrl = request.data;
+  const operation = useOperation();
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   // 撮影は成功しても、ブラウザから画像を取れないことがある (デバイスと別の LAN にいるなど)。
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
 
-  const capture = () =>
-    request.run(async () => {
-      const { image_url: captured } = await inOrder(() => unwrap(api.POST("/api/capture")));
+  const capture = async () => {
+    // 失敗したら前の撮影の画像を消し、今の画面と取り違えさせない。
+    const succeeded = await operation.send(async () => {
+      const { image_url: captured } = await unwrap(api.POST("/api/capture"));
       if (captured === undefined) {
         throw new Error("API の応答に image_url がありません");
       }
@@ -27,8 +27,12 @@ export function CapturePanel() {
       // URL の searchParams で足すとクエリ全体を書き直す (%20 が + になる等) ので、元の文字列の末尾 (# の前) に足す。
       const [base = captured, fragment] = captured.split("#", 2);
       const marked = `${base}${base.includes("?") ? "&" : "?"}captured=${Date.now()}`;
-      return fragment === undefined ? marked : `${marked}#${fragment}`;
+      setImageUrl(fragment === undefined ? marked : `${marked}#${fragment}`);
     });
+    if (!succeeded) {
+      setImageUrl(null);
+    }
+  };
 
   return (
     <Panel
@@ -36,10 +40,15 @@ export function CapturePanel() {
       icon={Camera}
       level={3}
       description="プロジェクターに映っている画面を撮影して、ここに表示します。"
-      error={request.error}
+      error={operation.error}
     >
-      <Button icon={Camera} disabled={request.pending} onClick={capture} className="self-start">
-        {request.pending ? "撮影しています…" : "撮影する"}
+      <Button
+        icon={Camera}
+        disabled={operation.pending}
+        onClick={() => void capture()}
+        className="self-start"
+      >
+        {operation.pending ? "撮影しています…" : "撮影する"}
       </Button>
       {imageUrl ? (
         // 画像はデバイスが LAN に配信するので、このブラウザがデバイスと同じ LAN にあるときだけ表示できる。

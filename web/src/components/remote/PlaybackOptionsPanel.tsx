@@ -3,9 +3,7 @@ import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "@/api/client";
 import { Button, Field, INPUT_CLASS, Panel } from "@/components/ui";
-import { useFlash } from "@/hooks/useFlash";
-import { useRequest } from "@/hooks/useRequest";
-import { inOrder } from "@/lib/inOrder";
+import { useOperation } from "@/hooks/useOperation";
 import { entriesOf, isKeyOf } from "@/lib/records";
 
 const PLAY_MODE_LABEL: Record<Schemas["PlayMode"], string> = {
@@ -18,20 +16,25 @@ const PLAY_MODE_LABEL: Record<Schemas["PlayMode"], string> = {
 
 /** 再生位置の移動と、くり返し・シャッフルの設定。 */
 export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
-  const request = useRequest<unknown>({ operations: true });
-  const [notice, flash] = useFlash();
+  const operation = useOperation();
   // 何も入れずに送って先頭へ戻らないよう、空欄から始めて入力を求める。
   const [minutes, setMinutes] = useState("");
   const [seconds, setSeconds] = useState("");
   const [mode, setMode] = useState<Schemas["PlayMode"]>("NORMAL");
 
   const send = async (call: () => Promise<unknown>, message: string) => {
-    flash((await request.run(() => inOrder(call))) ? message : null);
+    await operation.send(call, message);
     onChanged();
   };
 
   return (
-    <Panel title="再生位置とくり返し" icon={Clock} level={3} error={request.error} notice={notice}>
+    <Panel
+      title="再生位置とくり返し"
+      icon={Clock}
+      level={3}
+      error={operation.error}
+      notice={operation.notice}
+    >
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {

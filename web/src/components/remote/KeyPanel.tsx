@@ -12,9 +12,7 @@ import {
 
 import { api, type Schemas, unwrap } from "@/api/client";
 import { Button, Disclosure, Panel } from "@/components/ui";
-import { useFlash } from "@/hooks/useFlash";
-import { useRequest } from "@/hooks/useRequest";
-import { inOrder } from "@/lib/inOrder";
+import { useOperation } from "@/hooks/useOperation";
 import { entriesOf } from "@/lib/records";
 
 /** dpad は十字キー、main と apps はいつも見せるボタン、more は「そのほかのボタン」に畳むボタン。 */
@@ -59,32 +57,24 @@ const VOLUME_KEYS: ReadonlySet<Schemas["ProjectorKey"]> = new Set(["vol_up", "vo
 /** `onVolumeChanged` は、音量キーを送った後に呼ぶ (音量の表示を取得し直すため)。 */
 export function KeyPanel({ onVolumeChanged }: { onVolumeChanged: () => void }) {
   // キーは続けて押せるようにし、送信中も無効にしない (2 回押すのは 2 回操作したいとき)。
-  const request = useRequest<unknown>({ operations: true });
-  const [notice, flash] = useFlash();
+  const operation = useOperation();
   const keys = entriesOf(KEYS);
   const inGroup = (group: KeyGroup) => keys.filter(([, key]) => key.group === group);
 
   const press = async (button: Schemas["ProjectorKey"]) => {
     const { label } = KEYS[button];
-    const sent = await request.run(() =>
-      inOrder(async () => {
-        try {
-          return await unwrap(api.POST("/api/key", { body: { button } }));
-        } catch (cause) {
-          // 続けて押したときに、どのキーを送れなかったかを伝える。
-          const message = cause instanceof Error ? cause.message : String(cause);
-          throw new Error(`「${label}」を送れませんでした: ${message}`, { cause });
-        }
-      }),
+    await operation.send(
+      () => unwrap(api.POST("/api/key", { body: { button } })),
+      `「${label}」を送りました`,
+      label,
     );
-    flash(sent ? `「${label}」を送りました` : null);
     if (VOLUME_KEYS.has(button)) {
       onVolumeChanged();
     }
   };
 
   return (
-    <Panel title="リモコン" icon={Gamepad2} error={request.error} notice={notice}>
+    <Panel title="リモコン" icon={Gamepad2} error={operation.error} notice={operation.notice}>
       {/* 台は画面の幅に合わせて縮み、ボタンは格子の区画に対する割合で大きさを決める (文字を大きくしてもはみ出さない)。 */}
       <div className="mx-auto grid aspect-square w-full max-w-64 grid-cols-3 grid-rows-3 place-items-center rounded-full bg-neutral-100 p-3 dark:bg-neutral-800">
         {inGroup("dpad").map(([button, { label, icon }]) =>

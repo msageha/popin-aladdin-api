@@ -1,11 +1,9 @@
 import { Film } from "lucide-react";
 import { useState } from "react";
 
-import { api, unwrap } from "@/api/client";
+import { ApiError, api, unwrap } from "@/api/client";
 import { Button, Disclosure, Field, INPUT_CLASS, Panel } from "@/components/ui";
-import { useFlash } from "@/hooks/useFlash";
-import { useRequest } from "@/hooks/useRequest";
-import { inOrder } from "@/lib/inOrder";
+import { useOperation } from "@/hooks/useOperation";
 import { entriesOf, isKeyOf } from "@/lib/records";
 
 const MEDIA_CLASS_LABEL = {
@@ -16,8 +14,7 @@ const MEDIA_CLASS_LABEL = {
 
 /** デバイスの LAN から届く URL のメディアを再生させる (キャスト)。 */
 export function CastPanel({ onChanged }: { onChanged: () => void }) {
-  const request = useRequest<unknown>({ operations: true });
-  const [notice, flash] = useFlash();
+  const operation = useOperation();
   const [uri, setUri] = useState("");
   const [title, setTitle] = useState("");
   const [mediaClass, setMediaClass] =
@@ -31,8 +28,8 @@ export function CastPanel({ onChanged }: { onChanged: () => void }) {
       icon={Film}
       level={3}
       description="プロジェクターから見られるファイルのアドレス (URL) を入れて、プロジェクターで再生します。"
-      error={request.error}
-      notice={notice}
+      error={operation.error}
+      notice={operation.notice}
     >
       <form
         className="flex flex-col gap-3"
@@ -40,8 +37,8 @@ export function CastPanel({ onChanged }: { onChanged: () => void }) {
           event.preventDefault();
           // 「すぐに再生する」を外すと、読み込むだけで再生は始めない。
           const playNow = autoplay;
-          const sent = await request.run(() =>
-            inOrder(async () => {
+          await operation.send(
+            async () => {
               try {
                 return await unwrap(
                   api.POST("/api/cast", {
@@ -56,19 +53,19 @@ export function CastPanel({ onChanged }: { onChanged: () => void }) {
                   }),
                 );
               } catch (cause) {
-                if (!playNow) {
+                // API は読み込み (SetAVTransportURI) の後に再生 (Play) を送るので、デバイスが再生だけを
+                // 失敗しても失敗を返す。入力の誤りや API に届かなかったときは、何も読み込んでいない。
+                if (!(playNow && cause instanceof ApiError && cause.fromDevice)) {
                   throw cause;
                 }
-                // API は読み込み (SetAVTransportURI) の後に再生 (Play) を送るので、再生だけが失敗しても失敗を返す。
-                const message = cause instanceof Error ? cause.message : String(cause);
                 throw new Error(
-                  `${message}。読み込みは済んでいることがあるので、「再生と音量」で状態を確かめてください`,
+                  `${cause.message}。読み込みは済んでいることがあるので、「再生と音量」で状態を確かめてください`,
                   { cause },
                 );
               }
-            }),
+            },
+            playNow ? "再生する指示を送りました" : "読み込む指示を送りました",
           );
-          flash(sent ? (playNow ? "再生する指示を送りました" : "読み込む指示を送りました") : null);
           onChanged();
         }}
       >
@@ -130,8 +127,8 @@ export function CastPanel({ onChanged }: { onChanged: () => void }) {
             />
           </Field>
         </Disclosure>
-        <Button type="submit" variant="primary" disabled={request.pending}>
-          {request.pending ? "送っています…" : autoplay ? "再生する" : "読み込む"}
+        <Button type="submit" variant="primary" disabled={operation.pending}>
+          {operation.pending ? "送っています…" : autoplay ? "再生する" : "読み込む"}
         </Button>
       </form>
     </Panel>

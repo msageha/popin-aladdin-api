@@ -31,10 +31,22 @@ const HTTP_UNPROCESSABLE_CONTENT = 422;
 const HTTP_BAD_GATEWAY = 502;
 const HTTP_GATEWAY_TIMEOUT = 504;
 
-class ApiError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
+/**
+ * 画面に出せる文言の、API の呼び出しの失敗。`status` は API が応答したときの HTTP status で、時間切れと通信の失敗では無い。
+ * 応答が無いときは、接続できなかったのか、送った後に途切れたのか (API が実行したのか) を区別できない。
+ */
+export class ApiError extends Error {
+  readonly status: number | undefined;
+
+  constructor(message: string, { status, cause }: { status?: number; cause?: unknown } = {}) {
+    super(message, { cause });
     this.name = "ApiError";
+    this.status = status;
+  }
+
+  /** API とデバイスの間で失敗した。デバイスが操作を受け付けたかどうかは分からない。 */
+  get fromDevice(): boolean {
+    return this.status === HTTP_BAD_GATEWAY || this.status === HTTP_GATEWAY_TIMEOUT;
   }
 }
 
@@ -90,15 +102,14 @@ export async function unwrap<T>(
     const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
     throw new ApiError(
       timedOut
-        ? // 打ち切ったのはブラウザの待機だけで、API はその後に操作を実行しうる。
-          "API サーバーが時間内に応答しませんでした。操作が実行されたかは分からないので、状態を確かめてから操作し直してください"
-        : "API サーバーに接続できません。サーバーが起動しているか確かめてください",
+        ? "API サーバーが時間内に応答しませんでした"
+        : "API サーバーと通信できませんでした。サーバーが起動しているか確かめてください",
       { cause },
     );
   }
   const { data, error, response } = result;
   if (!response.ok || data === undefined) {
-    throw new ApiError(messageOf(response.status, error));
+    throw new ApiError(messageOf(response.status, error), { status: response.status });
   }
   return data;
 }

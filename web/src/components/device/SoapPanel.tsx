@@ -2,8 +2,7 @@ import { useState } from "react";
 
 import { api, unwrap } from "@/api/client";
 import { Button, INPUT_CLASS, Panel, ResultTable } from "@/components/ui";
-import { useRequest } from "@/hooks/useRequest";
-import { inOrder } from "@/lib/inOrder";
+import { useOperation } from "@/hooks/useOperation";
 
 const SERVICES = ["AVTransport", "RenderingControl", "ConnectionManager"];
 
@@ -25,8 +24,12 @@ function parseArgs(text: string): { args: Record<string, unknown> } | { error: s
 
 /** 任意の SOAP アクションを送る。状態を変えうるアクションは、API が confirm を求める。 */
 export function SoapPanel() {
+  const operation = useOperation();
   // 応答には引数が入らないので、送った引数と組で持ち、結果と一緒に見せる。
-  const request = useRequest<{ args: Record<string, unknown>; result: Record<string, unknown> }>();
+  const [sent, setSent] = useState<{
+    args: Record<string, unknown>;
+    result: Record<string, unknown>;
+  } | null>(null);
   const [service, setService] = useState("AVTransport");
   const [action, setAction] = useState("");
   const [argsText, setArgsText] = useState('{"InstanceID": 0}');
@@ -38,11 +41,11 @@ export function SoapPanel() {
       title="SOAP アクションを送る"
       description="くわしい人向け: UPnP の SOAP アクションを直接送ります。"
       // 引数の誤りを見せている間は、前の送信の失敗を重ねて見せない。
-      error={argsError ? null : request.error}
+      error={argsError ? null : operation.error}
     >
       <form
         className="flex flex-col gap-3"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
           const parsed = parseArgs(argsText);
           if ("error" in parsed) {
@@ -53,12 +56,15 @@ export function SoapPanel() {
           const { args } = parsed;
           // 状態を変えるアクションの確認は、この送信だけに使い、次の送信に持ち越さない。
           setConfirm(false);
-          void request.run(async () => ({
-            args,
-            result: await inOrder(() =>
-              unwrap(api.POST("/api/soap", { body: { service, action, args, confirm } })),
-            ),
-          }));
+          const succeeded = await operation.send(async () => {
+            const result = await unwrap(
+              api.POST("/api/soap", { body: { service, action, args, confirm } }),
+            );
+            setSent({ args, result });
+          });
+          if (!succeeded) {
+            setSent(null);
+          }
         }}
       >
         <div className="flex gap-2">
@@ -105,13 +111,11 @@ export function SoapPanel() {
           />
           状態を変えるアクションも送る
         </label>
-        <Button type="submit" variant="primary" disabled={request.pending}>
+        <Button type="submit" variant="primary" disabled={operation.pending}>
           送る
         </Button>
       </form>
-      {request.data ? (
-        <ResultTable value={{ ...request.data.result, args: request.data.args }} />
-      ) : null}
+      {sent ? <ResultTable value={{ ...sent.result, args: sent.args }} /> : null}
     </Panel>
   );
 }

@@ -3,12 +3,13 @@ import { MonitorPlay, Pause, Play, RefreshCw, SkipBack, SkipForward, Square } fr
 import { api, type Schemas, unwrap } from "@/api/client";
 import { VolumeControl } from "@/components/remote/VolumeControl";
 import { Button, Disclosure, Panel } from "@/components/ui";
-import { useFlash } from "@/hooks/useFlash";
-import { useRequest } from "@/hooks/useRequest";
-import { inOrder } from "@/lib/inOrder";
+import { useOperation } from "@/hooks/useOperation";
 import { isKeyOf } from "@/lib/records";
 
-// デバイスが返す再生状態のうち、言葉と色で見せるもの。ほかの名前はそのまま見せる。
+const NEUTRAL_BADGE_CLASS =
+  "bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200";
+
+// デバイスが返す再生状態のうち、言葉と色で見せるもの。ほかの名前はそのまま、中立の色で見せる。
 const STATE_BADGE: Record<string, { label: string; className: string }> = {
   PLAYING: {
     label: "再生中",
@@ -20,7 +21,7 @@ const STATE_BADGE: Record<string, { label: string; className: string }> = {
   },
   STOPPED: {
     label: "停止中",
-    className: "bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200",
+    className: NEUTRAL_BADGE_CLASS,
   },
   TRANSITIONING: {
     label: "読み込み中",
@@ -28,7 +29,7 @@ const STATE_BADGE: Record<string, { label: string; className: string }> = {
   },
   NO_MEDIA_PRESENT: {
     label: "何も再生していません",
-    className: "bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200",
+    className: NEUTRAL_BADGE_CLASS,
   },
 };
 
@@ -87,12 +88,10 @@ export function NowPlayingPanel({
   pending: boolean;
   onReload: () => Promise<unknown>;
 }) {
-  const request = useRequest<unknown>({ operations: true });
-  const [notice, flash] = useFlash();
+  const operation = useOperation();
 
   const send = async ({ path, label }: TransportAction) => {
-    const sent = await request.run(() => inOrder(() => unwrap(api.POST(path))));
-    flash(sent ? `「${label}」を送りました` : null);
+    await operation.send(() => unwrap(api.POST(path)), `「${label}」を送りました`, label);
     await onReload();
   };
 
@@ -111,8 +110,8 @@ export function NowPlayingPanel({
     <Panel
       title="再生と音量"
       icon={MonitorPlay}
-      error={request.error}
-      notice={notice}
+      error={operation.error}
+      notice={operation.notice}
       actions={
         <Button
           icon={RefreshCw}
@@ -128,7 +127,7 @@ export function NowPlayingPanel({
         <div className="flex min-h-8 flex-wrap items-center gap-2">
           {status ? (
             <span
-              className={`rounded-full px-3 py-1 font-medium ${badge?.className ?? STATE_BADGE["STOPPED"]?.className ?? ""}`}
+              className={`rounded-full px-3 py-1 font-medium ${badge?.className ?? NEUTRAL_BADGE_CLASS}`}
             >
               {badge?.label ?? status.state ?? "状態が分かりません"}
             </span>
@@ -192,7 +191,12 @@ export function NowPlayingPanel({
           </Button>
         ))}
       </div>
-      <VolumeControl status={status} statusPending={pending} onChanged={onReload} onSent={flash} />
+      <VolumeControl
+        status={status}
+        statusPending={pending}
+        operation={operation}
+        onChanged={onReload}
+      />
     </Panel>
   );
 }
