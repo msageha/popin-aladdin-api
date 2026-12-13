@@ -50,7 +50,7 @@
       "automerge": false
     },
     {
-      "description": "node と pnpm は mise.toml (検査と build-web) と api/Dockerfile (イメージ) で同じ版にするので、1 つの PR で更新する。Docker のベースイメージと同じく公開日時を取れない更新を含むので、人手で merge する",
+      "description": "node と pnpm は mise.toml (検査と build-web) と Dockerfile (イメージ) で同じ版にするので、1 つの PR で更新する。Docker のベースイメージと同じく公開日時を取れない更新を含むので、人手で merge する",
       "matchDepNames": ["node", "pnpm"],
       "groupName": "node and pnpm",
       "groupSlug": "node-pnpm",
@@ -66,7 +66,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "api/Dockerfile が npm から入れる pnpm の版を更新する (mise.toml の pnpm と同じ版にする)",
+      "description": "Dockerfile が npm から入れる pnpm の版を更新する (mise.toml の pnpm と同じ版にする)",
       "managerFilePatterns": ["/(^|/)Dockerfile$/"],
       "matchStrings": ["npm install --global pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "pnpm",

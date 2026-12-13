@@ -4,13 +4,11 @@
 
 ## 構成
 
-API サーバーの Python のプロジェクトと Docker イメージの定義は `api/`、Web UI は `web/` の下にあります。Python を扱う `mise run` のタスクは mise が `api/` を作業ディレクトリにして実行し、この文書のコマンドはリポジトリのルートから実行します。
-`api/` の節で `api/` を付けないパス (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`・`tests/`・`Dockerfile`) は `api/` からの相対パスです。
+API サーバーの Python のプロジェクトは `api/`、Web UI は `web/` の下にあり、Docker イメージの定義 (`Dockerfile`・`.dockerignore`) はルートにあります。Python を扱う `mise run` のタスクは mise が `api/` を作業ディレクトリにして実行し、この文書のコマンドはリポジトリのルートから実行します。
+`api/` の節で `api/` を付けないパス (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`・`tests/`) は `api/` からの相対パスです。
 
 ```
 api/
-  Dockerfile           API サーバーの Docker イメージ (Web UI を含む。build context はリポジトリのルート)
-  Dockerfile.dockerignore
   pyproject.toml       依存とツール (ruff・ty・import-linter・pytest・coverage) の設定
   uv.lock
   .python-version      Python の minor
@@ -155,7 +153,7 @@ shell が無いので、`docker exec <container> sh` で入れず、shell を前
 | Python 本体                                                                                                 | `.python-version` (3.14 の minor)                                                             | uv が手元・CI・Docker の build で同じ minor を取得する。上げる前に依存とツールの対応を確かめる (Renovate の対象外)                                 |
 | Python の依存                                                                                               | `pyproject.toml`、`uv.lock`                                                                   | `mise exec -- uv lock --project api` で `uv.lock` を更新し、同じ commit に含める                                                                   |
 | Web UI の依存                                                                                               | `web/package.json`、`web/pnpm-lock.yaml`                                                      | `mise exec -- pnpm --dir web add <package>` で更新する。`web/pnpm-workspace.yaml` の `minimumReleaseAge` で、公開から 7 日経っていない版は入れない |
-| Docker の node と pnpm                                                                                      | `api/Dockerfile` の node のイメージと `pnpm@<版>`                                             | `mise.toml` の node・pnpm と同じ版にする                                                                                                           |
+| Docker の node と pnpm                                                                                      | `Dockerfile` の node のイメージと `pnpm@<版>`                                                 | `mise.toml` の node・pnpm と同じ版にする                                                                                                           |
 
 CI もローカルも同じ `mise.lock` からツールを解決するので、CI の検査をローカルで再現できます。
 
@@ -254,7 +252,7 @@ PR は毎週月曜 9 時前 (Asia/Tokyo) の時間帯に作られます (脆弱�
 | `pyproject.toml` の依存と `uv.lock`、`web/package.json` の依存と `web/pnpm-lock.yaml`、`mise.toml` のツール (node・pnpm を除く) と `mise.lock`、`.pre-commit-config.yaml` の hook の `rev` と `additional_dependencies`、workflow の `uses:`、`dprint.json` の plugin (major 以外) | 1 つにまとめる                | 公開から 7 日経過後、CI が通れば Renovate が自動で merge する。pin・digest の更新が入った PR は人手で merge する |
 | `uv.lock`・`web/pnpm-lock.yaml` の再解決 (`lockFileMaintenance`、週次)                                                                                                                                                                                                             | 単独                          | CI が通れば自動で merge する                                                                                     |
 | `Dockerfile` のベースイメージ (major 以外。uv の tag と digest、distroless の `nonroot` の digest)                                                                                                                                                                                 | ほかとは別の 1 つにまとめる   | 人手で merge する                                                                                                |
-| node と pnpm (`mise.toml` と `api/Dockerfile`)                                                                                                                                                                                                                                     | 1 つにまとめる (major を含む) | 人手で merge する (Docker のイメージには公開日時が無い)                                                          |
+| node と pnpm (`mise.toml` と `Dockerfile`)                                                                                                                                                                                                                                         | 1 つにまとめる (major を含む) | 人手で merge する (Docker のイメージには公開日時が無い)                                                          |
 | major の更新                                                                                                                                                                                                                                                                       | 個別                          | 人手でレビューして merge する                                                                                    |
 
 - ベースイメージは GHCR・GCR にあり、Renovate が公開日時を取得できないので、7 日の猶予を置けません。公開日時が無くても PR を作り (`minimumReleaseAgeBehaviour: timestamp-optional`)、自動では merge しません。

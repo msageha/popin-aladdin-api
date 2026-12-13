@@ -58,8 +58,6 @@ repos:
         language: system
         entry: mise exec -- hadolint
         types: [dockerfile]
-        # Dockerfile の隣に置く ignore ファイル (Dockerfile.dockerignore) も、名前から dockerfile と判定される
-        exclude: \.dockerignore$
       - id: typos
         name: Check spelling with typos
         language: system

@@ -26,10 +26,10 @@
 !/typos.toml
 !/renovate.json
 !/.hadolint.yaml
+!/Dockerfile
+!/.dockerignore
 
 !/api/
-!/api/Dockerfile
-!/api/Dockerfile.dockerignore
 !/api/pyproject.toml
 !/api/uv.lock
 !/api/.python-version

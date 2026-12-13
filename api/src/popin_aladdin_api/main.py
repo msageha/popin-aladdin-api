@@ -53,7 +53,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(router)
-# `mise run build-web` (Docker では api/Dockerfile) が `web/` を build して置く。
+# `mise run build-web` (Docker では Dockerfile) が `web/` を build して置く。
 app.mount(
     "/static",
     StaticFiles(directory=Path(__file__).parent / "static", html=True),
