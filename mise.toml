@@ -112,7 +112,16 @@ run = """
 #!/usr/bin/env bash
 status=0
 pnpm exec astro check --minimumFailingSeverity hint || status=1
-pnpm exec biome check --error-on-warnings . || status=1
+# biome の exit code は info の診断を数えない (既定が info の規則がある) ので、SARIF の report に診断が 1 件でもあれば失敗にする。
+report="$(mktemp)" || exit 1
+trap 'rm -f "$report"' EXIT
+pnpm exec biome check --error-on-warnings --reporter=default --reporter=sarif --reporter-file="$report" . || status=1
+node -e '
+const { runs } = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+if (runs.some((run) => run.results.length > 0)) {
+  console.error("biome reported diagnostics; every diagnostic, including info, must be fixed");
+  process.exit(1);
+}' "$report" || status=1
 exit "$status"
 """
 

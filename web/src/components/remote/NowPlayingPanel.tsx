@@ -85,6 +85,7 @@ type TransportAction = (typeof PLAYBACK_ACTIONS)[number] | (typeof TRACK_ACTIONS
  * 状態 (`status`) は親が取得し、操作の後は `onReload` で取得し直させる (`onReload` は取得し終えたら解決する)。
  * 再生と一時停止は、状態を取れないときも押せるよう、状態で切り替えずに両方を出す。
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: 数えているのは状態の欄の JSX の条件付きの描画で、分割しても画面の構造を追いにくくなるだけ。
 export function NowPlayingPanel({
   status,
   error,

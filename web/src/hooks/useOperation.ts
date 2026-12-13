@@ -7,6 +7,13 @@ import { useFlash } from "@/hooks/useFlash";
 // 前の操作の失敗は各 send が受け取るので、列そのものは失敗で終わらない。
 let queue: Promise<unknown> = Promise.resolve();
 
+function failureMessage(cause: unknown): string {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  return cause instanceof ApiError && cause.status === undefined
+    ? `${message}。操作が実行されたかは分からないので、状態を確かめてから操作し直してください`
+    : message;
+}
+
 /**
  * デバイスを操作するリクエストを送り、失敗・送信中か・届いたことの短い知らせを持つ。状態を変えない照会には `useQuery` を使う。
  *
@@ -42,10 +49,7 @@ export function useOperation() {
         }
         return true;
       } catch (cause) {
-        let message = cause instanceof Error ? cause.message : String(cause);
-        if (cause instanceof ApiError && cause.status === undefined) {
-          message += "。操作が実行されたかは分からないので、状態を確かめてから操作し直してください";
-        }
+        const message = failureMessage(cause);
         setError(label === undefined ? message : `「${label}」: ${message}`);
         flash(null);
         return false;
@@ -66,6 +70,7 @@ export async function operationsSettled(): Promise<void> {
   let current: Promise<unknown>;
   do {
     current = queue;
+    // biome-ignore lint/performance/noAwaitInLoops: 待つ間に積まれた操作も待つので、次に待つ Promise は前の await の後でしか決まらない。
     await current;
   } while (current !== queue);
 }

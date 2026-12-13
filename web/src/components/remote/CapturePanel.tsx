@@ -54,6 +54,7 @@ export function CapturePanel() {
         // 画像はデバイスが LAN に配信するので、このブラウザがデバイスと同じ LAN にあるときだけ表示できる。
         <>
           <a href={imageUrl} target="_blank" rel="noreferrer">
+            {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: onError は画像の読み込みの失敗を受け取るだけで、利用者の操作ではない。 */}
             <img
               src={imageUrl}
               alt="デバイスの画面のスクリーンショット"
