@@ -18,6 +18,12 @@ defaults:
   run:
     shell: bash
 
+# mise がツールを入れるとき (mise-action の導入と、mise run・mise exec の自動導入) に mise.lock の URL と checksum を
+# 必須にする。mise-action は mise.lock があるときにだけ --locked を付けるので、これが無いと mise.lock を消した PR では
+# mise が lockfile を作り直し、検証していない取得物で検査が通る。
+env:
+  MISE_LOCKED: "1"
+
 # job の name がそのまま required status check の名前になる (docs/development.md「GitHub リポジトリ設定」参照)。
 # runner は ubuntu-latest のような alias にしない。GitHub が alias の指す image を移すと、このリポジトリの変更なしに壊れうる。
 jobs:
@@ -31,7 +37,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # mise.lock があるため `mise install --locked` になり、mise.toml との不整合はここで失敗する。
+      # mise.toml の版が mise.lock に無ければ、ここで失敗する。
       - name: Install mise
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
