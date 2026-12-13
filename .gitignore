@@ -29,7 +29,7 @@
 
 !/api/
 !/api/Dockerfile
-!/api/.dockerignore
+!/api/Dockerfile.dockerignore
 !/api/pyproject.toml
 !/api/uv.lock
 !/api/.python-version
@@ -37,8 +37,29 @@
 !/api/src/**
 !/api/tests/
 !/api/tests/**
+# mise run build-web が置く web UI の build の結果
+/api/src/popin_aladdin_api/static/*
+!/api/src/popin_aladdin_api/static/.gitkeep
 
-# `!/api/src/**` `!/api/tests/**` で広く許可した配下にも secret・ローカル生成物は入れない
+# node_modules・dist・.astro と、mise run openapi-types が生成する src/api/schema.d.ts は追跡しない
+!/web/
+!/web/package.json
+!/web/pnpm-lock.yaml
+!/web/pnpm-workspace.yaml
+!/web/astro.config.mjs
+!/web/tsconfig.json
+!/web/biome.jsonc
+!/web/public/
+!/web/public/favicon.svg
+!/web/src/
+!/web/src/**/
+!/web/src/**/*.ts
+!/web/src/**/*.tsx
+!/web/src/**/*.astro
+!/web/src/**/*.css
+/web/src/api/schema.d.ts
+
+# `!/api/src/**` `!/api/tests/**` `!/web/src/**/` で広く許可した配下にも secret・ローカル生成物は入れない
 .env
 .env.*
 *.pem

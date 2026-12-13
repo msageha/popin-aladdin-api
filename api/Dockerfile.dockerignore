@@ -1,0 +1,26 @@
+*
+!api/src/
+!api/.python-version
+!api/pyproject.toml
+!api/uv.lock
+# 手元の mise run build-web の結果は使わず、web の stage で build し直す
+api/src/popin_aladdin_api/static/
+!web/package.json
+!web/pnpm-lock.yaml
+!web/pnpm-workspace.yaml
+!web/astro.config.mjs
+!web/tsconfig.json
+!web/public/favicon.svg
+# web/src/ は .gitignore と同じく拡張子で絞り、置いたままの secret などを build に渡さない
+!web/src/**/*.ts
+!web/src/**/*.tsx
+!web/src/**/*.astro
+!web/src/**/*.css
+web/src/api/schema.d.ts
+# 拡張子で許可しても、.gitignore と同じく secret の名前のファイルは渡さない
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*key.json
+**/__pycache__

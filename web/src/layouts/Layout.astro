@@ -1,0 +1,54 @@
+---
+import { Gamepad2, Wrench } from "lucide-react";
+import "@/styles/global.css";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+// ビルドした画面は `/static/` の下で配信される (astro.config.mjs の base)。
+const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
+const pages = [
+  { href: `${base}/`, label: "リモコン", icon: Gamepad2 },
+  { href: `${base}/device/`, label: "くわしい情報", icon: Wrench },
+];
+const current = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+    <title>{title} | popIn Aladdin</title>
+  </head>
+  <body class="min-h-screen bg-neutral-100 text-base text-neutral-900 text-pretty leading-relaxed antialiased [word-break:auto-phrase] dark:bg-neutral-950 dark:text-neutral-100">
+    <header class="border-neutral-200 border-b bg-white dark:border-neutral-800 dark:bg-neutral-900">
+      <nav aria-label="ページ" class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
+        <span class="font-bold text-lg">popIn Aladdin</span>
+        <ul class="flex flex-wrap gap-1">
+          {
+            pages.map(({ href, label, icon: Icon }) => (
+              <li>
+                <a
+                  href={href}
+                  aria-current={current === href ? "page" : undefined}
+                  class="flex min-h-12 items-center gap-2 rounded-xl px-3 font-medium sm:px-4 text-neutral-600 hover:bg-neutral-100 aria-[current=page]:bg-blue-50 aria-[current=page]:text-blue-800 dark:text-neutral-300 dark:aria-[current=page]:bg-blue-950 dark:aria-[current=page]:text-blue-200 dark:hover:bg-neutral-800"
+                >
+                  <Icon aria-hidden="true" className="size-5" />
+                  {label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+    </header>
+    <main class="mx-auto max-w-6xl px-4 py-6">
+      <h1 class="sr-only">{title}</h1>
+      <slot />
+    </main>
+  </body>
+</html>
