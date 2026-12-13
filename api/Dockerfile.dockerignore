@@ -10,6 +10,7 @@ api/src/popin_aladdin_api/static/
 !web/pnpm-workspace.yaml
 !web/astro.config.mjs
 !web/tsconfig.json
+!web/public/favicon.svg
 # web/src/ は .gitignore と同じく拡張子で絞り、置いたままの secret などを build に渡さない
 !web/src/**/*.ts
 !web/src/**/*.tsx

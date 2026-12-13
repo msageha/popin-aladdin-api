@@ -49,6 +49,8 @@
 !/web/astro.config.mjs
 !/web/tsconfig.json
 !/web/biome.jsonc
+!/web/public/
+!/web/public/favicon.svg
 !/web/src/
 !/web/src/**/
 !/web/src/**/*.ts
