@@ -14,7 +14,13 @@ import pytest
 from hypothesis import example, given, strategies as st
 
 from tests.harness import SoapCall, Stack
-from tests.strategies import as_json, non_boolean_json, non_number_json, xml_text
+from tests.strategies import (
+    as_json,
+    non_boolean_json,
+    non_number_json,
+    xml_forbidden_text,
+    xml_text,
+)
 
 _AVT = "AVTransport"
 _RC = "RenderingControl"
@@ -141,6 +147,19 @@ def test_play_sends_speed_defaulting_to_normal(
     assert stack.device.soap_calls == [
         SoapCall(_AVT, "Play", _INSTANCE | {"Speed": speed})
     ]
+
+
+@given(speed=xml_forbidden_text)
+@example(speed="\x0b")
+def test_play_with_speed_xml_forbids_is_422_and_not_sent(
+    *, stack: Stack, speed: str
+) -> None:
+    stack.device.reset()
+
+    response = stack.api.post("/api/play", json={"speed": speed})
+
+    assert response.status_code == 422
+    assert stack.device.soap_calls == []
 
 
 @pytest.mark.parametrize(
@@ -375,6 +394,26 @@ def test_cast_of_relative_uri_is_422_and_not_sent(*, stack: Stack, uri: str) -> 
     stack.device.reset()
 
     response = stack.api.post("/api/cast", json={"uri": uri})
+
+    assert response.status_code == 422
+    assert stack.device.soap_calls == []
+
+
+@given(
+    field=st.sampled_from(["uri", "title", "upnp_class", "metadata"]),
+    text=xml_forbidden_text,
+)
+@example(field="uri", text="\x00")
+@example(field="metadata", text="<DIDL-Lite>\x07</DIDL-Lite>")
+def test_cast_with_text_xml_forbids_is_422_and_not_sent(
+    *, stack: Stack, field: str, text: str
+) -> None:
+    stack.device.reset()
+    body = {"uri": "http://192.0.2.50/a.mp4"}
+    # uri は scheme の検査を通る形にして、XML の文字の検査だけで拒まれるようにする。
+    body[field] = f"http://192.0.2.50/{text}" if field == "uri" else text
+
+    response = stack.api.post("/api/cast", json=body)
 
     assert response.status_code == 422
     assert stack.device.soap_calls == []
