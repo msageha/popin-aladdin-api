@@ -76,14 +76,21 @@ run = [
   "uv run --locked ruff format .",
 ]
 
+[tasks.install-web]
+description = "web UI の依存を web/pnpm-lock.yaml どおりに入れる。web UI のタスクが先に実行する"
+# ブランチの切り替えで pnpm-lock.yaml が変わっても、古い node_modules のまま検査や build を続けないよう、毎回 lockfile と揃える。
+run = "pnpm --dir web install --frozen-lockfile"
+
 [tasks.dev-web]
 description = "web UI の開発サーバーを http://127.0.0.1:4321/static/ で起動する。/api への要求は mise run dev のサーバーへ送る"
+depends = ["install-web"]
 dir = "{{config_root}}/web"
 run = "pnpm run dev"
 
 [tasks.openapi-types]
 description = "API の OpenAPI から、web UI の TypeScript の型 (web/src/api/schema.d.ts) を生成する。lint-web が先に実行する"
-# OpenAPI の生成はデバイスに接続しないので、文書用のアドレス (RFC 5737) を渡す。
+depends = ["install-web"]
+# settings の読み込みに POPIN_ALADDIN_HOST が要るが、OpenAPI の生成はデバイスに接続しないので、実機ではなく文書用のアドレス (RFC 5737) を渡す。
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
@@ -111,11 +118,13 @@ exit "$status"
 
 [tasks.format-web]
 description = "web UI のファイルを整形し、import と CSS のプロパティを並べ替える"
+depends = ["install-web"]
 dir = "{{config_root}}/web"
 run = "pnpm run format"
 
 [tasks.build-web]
 description = "web UI をビルドし、API が /static/ で配信する api/src/api/static に置く"
+depends = ["install-web"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail

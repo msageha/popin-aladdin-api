@@ -200,6 +200,8 @@ Docker イメージ popin-aladdin-api:latest を build する
 
 ## `build-web`
 
+- Depends: install-web
+
 - **Usage:** `build-web`
 
 web UI をビルドし、API が /static/ で配信する api/src/api/static に置く
@@ -226,6 +228,8 @@ API の開発サーバーを http://127.0.0.1:8000 で起動する。ソース�
 
 ## `dev-web`
 
+- Depends: install-web
+
 - **Usage:** `dev-web`
 
 web UI の開発サーバーを http://127.0.0.1:4321/static/ で起動する。/api への要求は mise run dev のサーバーへ送る
@@ -244,9 +248,17 @@ API の Python のファイルを整形し、import を並べ替える
 
 ## `format-web`
 
+- Depends: install-web
+
 - **Usage:** `format-web`
 
 web UI のファイルを整形し、import と CSS のプロパティを並べ替える
+
+## `install-web`
+
+- **Usage:** `install-web`
+
+web UI の依存を web/pnpm-lock.yaml どおりに入れる。web UI のタスクが先に実行する
 
 ## `lint`
 
@@ -263,6 +275,8 @@ API の Python の lint と整形 (ruff)、モジュール間の依存の向き 
 web UI の型 (astro check)、lint と整形 (biome) を検査する
 
 ## `openapi-types`
+
+- Depends: install-web
 
 - **Usage:** `openapi-types`
 

@@ -74,16 +74,14 @@ def parse_response(xml: str, *, action: str) -> dict[str, str]:
 
 def _soap_fault(fault: ET.Element, *, action: str) -> AladdinSoapError:
     fault_code = fault.findtext("{*}faultcode")
-    fault_string = fault.findtext("{*}faultstring")
-    error_code = fault.findtext(".//{*}errorCode")
-    error_description = fault.findtext(".//{*}errorDescription")
-    parts = [part for part in (fault_code, fault_string) if part is not None and part]
-    if (error_code is not None and error_code) or (
-        error_description is not None and error_description
-    ):
+    fault_string = fault.findtext("{*}faultstring", default="")
+    error_code = fault.findtext(".//{*}errorCode", default="")
+    error_description = fault.findtext(".//{*}errorDescription", default="")
+    parts = [part for part in (fault_code or "", fault_string) if part]
+    if error_code or error_description:
         parts.append(f"UPnPError {error_code}: {error_description}")
     try:
-        upnp_error_code = int(error_code) if error_code is not None else None
+        upnp_error_code = int(error_code) if error_code else None
     except ValueError:
         upnp_error_code = None
     return AladdinSoapError(
