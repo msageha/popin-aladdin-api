@@ -1,11 +1,12 @@
 name: バグ報告
-description: バグを報告する
+description: バグを報告して改善に協力する
 labels: ["bug"]
 body:
   - type: textarea
     id: summary
     attributes:
       label: バグの概要
+      description: バグの内容を簡潔に説明してください
     validations:
       required: true
   - type: textarea
@@ -19,11 +20,23 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: 期待する動作と実際の動作
+      label: 期待する動作
+      description: 本来どのように動作すべきか
+  - type: textarea
+    id: actual
+    attributes:
+      label: 実際の動作
+      description: 実際にどのような動作になったか (API の status code と応答の本文。MAC アドレス・IP アドレス・機体 ID (pid)・アカウント連携 ID (aladdin_id)・デバイス名は伏せてください)
   - type: textarea
     id: env
     attributes:
-      label: 環境
+      label: 環境情報
       value: |
-        - 機種とファームウェアの版:
-        - このリポジトリの commit:
+        - 起動方法 (mise run dev / Docker):
+        - 本体の機種と OS の版 (GET /api/remote/version の model と os_version。応答のほかの項目は機体やアカウントの識別子を含むので貼らないでください):
+        - このサーバーの commit (git rev-parse --short HEAD。Docker はイメージを build した時点の commit):
+  - type: textarea
+    id: notes
+    attributes:
+      label: 補足情報
+      description: その他の関連情報があれば記載してください
