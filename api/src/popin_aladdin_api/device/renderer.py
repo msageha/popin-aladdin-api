@@ -30,6 +30,7 @@ from popin_aladdin_api.device.models import (
     ProtocolInfo,
     RendererStatus,
     TransportInfo,
+    VolumeAdjustment,
 )
 from popin_aladdin_api.device.upnp import (
     SoapValue,
@@ -368,9 +369,9 @@ class RendererClient:
         result = await self.invoke(RENDERING_CONTROL, action="GetMute", args=_MASTER)
         return _bool(result, name="CurrentMute")
 
-    async def adjust_volume(self, delta: int) -> tuple[int, int]:
+    async def adjust_volume(self, delta: int) -> VolumeAdjustment:
         """
-        音量を ``delta`` だけ変え (0..MAX_VOLUME に収める)、変更前と変更後の音量を返す。
+        音量を ``delta`` だけ変える (0..MAX_VOLUME に収める)。
 
         取得から設定までの間に別の変更が入ると、その変更を上書きする。呼び出し側で、ほかの音量の操作と直列にする。
         """
@@ -378,7 +379,7 @@ class RendererClient:
         volume = min(MAX_VOLUME, max(0, previous + delta))
         if volume != previous:
             await self.set_volume(volume)
-        return previous, volume
+        return VolumeAdjustment(previous=previous, volume=volume)
 
     async def status(self) -> RendererStatus:
         # 先に device description を取得する。見つからないときに、各呼び出しが順にポートを探し直さないため。

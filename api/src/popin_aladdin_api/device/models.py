@@ -142,6 +142,11 @@ class ProtocolInfo(BaseModel):
     )
 
 
+class VolumeAdjustment(BaseModel):
+    previous: int = Field(description="変更前の音量", examples=[35])
+    volume: int = Field(description="変更後の音量", examples=[40])
+
+
 class RendererStatus(BaseModel):
     """よく参照する状態を 1 回の呼び出しでまとめたもの。"""
 

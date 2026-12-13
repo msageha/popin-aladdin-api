@@ -70,11 +70,6 @@ class VolumeAdjustRequest(_Request):
     )
 
 
-class VolumeAdjustment(BaseModel):
-    previous: int = Field(description="変更前の音量", examples=[35])
-    volume: int = Field(description="変更後の音量", examples=[40])
-
-
 class Mute(_Request):
     mute: StrictBool = Field(
         description="true でミュート、false で解除", examples=[True]

@@ -10,7 +10,13 @@ type SoapArgs = Schemas["SoapRequest"]["args"];
 type SoapValue = NonNullable<SoapArgs>[string];
 
 function isSoapValue(value: unknown): value is SoapValue {
-  return value === null || ["string", "number", "boolean"].includes(typeof value);
+  // 1e400 は JSON.parse で Infinity になり、送るときの JSON.stringify で null に変わるので、有限の数に限る。
+  return (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "boolean" ||
+    Number.isFinite(value)
+  );
 }
 
 /** 引数の JSON を読む。値が文字列・数・真偽値・null の JSON の object でなければ、直し方を添えた文言を返す。 */
