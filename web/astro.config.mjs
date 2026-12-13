@@ -27,6 +27,8 @@ export default defineConfig({
     host: "127.0.0.1",
     headers: { "Content-Security-Policy": "frame-ancestors 'none'" },
   },
+  // Markdown は使わない。既定のコードの色付け (Shiki) はインラインの style を出すので、CSP を有効にするとビルドが警告する。
+  markdown: { syntaxHighlight: false },
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],

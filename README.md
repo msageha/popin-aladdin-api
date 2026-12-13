@@ -206,12 +206,6 @@ Docker イメージ popin-aladdin-api:latest を build する
 
 web UI をビルドし、API が /static/ で配信する api/src/api/static に置く
 
-## `check-docker-pins`
-
-- **Usage:** `check-docker-pins`
-
-Dockerfile の node のイメージの tag と pnpm の配布物 (URL と sha256) が、mise.lock の node・pnpm と一致するか検査する
-
 ## `check-image`
 
 - Depends: build-image
@@ -225,6 +219,12 @@ Docker イメージを build し、read-only・capability なしで起動して 
 - **Usage:** `clean`
 
 キャッシュと coverage の生成物を削除する
+
+## `commitlint`
+
+- **Usage:** `commitlint`
+
+commit message を Conventional Commits で検査する。commit-msg の hook が message のファイルを --edit &lt;file> で渡して実行する
 
 ## `dev`
 

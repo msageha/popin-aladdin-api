@@ -13,7 +13,7 @@ typos = "1.52.2"
 zizmor = "1.33.1"
 # jactionlint が run: スクリプトの検査に使う。ローカルと CI で検査内容が変わらないように pin する
 shellcheck = "0.11.0"
-# web/ の build と検査に使う。Dockerfile の web の stage の node の image と pnpm の配布物も同じ版にする
+# web/ の build と検査に使う。Dockerfile の web の stage も mise.lock からこの版を入れる
 node = "26.14.0"
 pnpm = "12.27.0"
 
@@ -220,44 +220,15 @@ for page in /static/ /static/device/; do
 done
 """
 
-[tasks.check-docker-pins]
-description = "Dockerfile の node のイメージの tag と pnpm の配布物 (URL と sha256) が、mise.lock の node・pnpm と一致するか検査する"
-# Renovate は mise.toml と Dockerfile の更新候補を別々に選ぶ (Docker Hub の tag が公開から 7 日に満たないと、mise 側だけが上がる) ので、
-# 片方だけを上げた変更をこの検査 (docker-pins hook) で止める。
-run = '''
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.11"
-# ///
-import re
-import sys
-import tomllib
-from pathlib import Path
-
-tools = tomllib.loads(Path("mise.lock").read_text(encoding="utf-8"))["tools"]
-dockerfile = Path("Dockerfile").read_text(encoding="utf-8")
-(node,) = tools["node"]
-(pnpm,) = tools["pnpm"]
-errors = []
-node_tags = re.findall(r"^FROM node:(\S+?)-", dockerfile, flags=re.MULTILINE)
-if node_tags != [node["version"]]:
-    errors.append(f"node image {node_tags} != mise.lock node {node['version']}")
-pnpm_assets = set(
-    re.findall(r"--checksum=(sha256:[0-9a-f]+)\s*\\\s*(https://github\.com/pnpm/\S+)", dockerfile)
-)
-locked_assets = {
-    (pnpm[f"platforms.{platform}"]["checksum"], pnpm[f"platforms.{platform}"]["url"])
-    for platform in ("linux-x64", "linux-arm64")
-}
-if pnpm_assets != locked_assets:
-    errors.append(
-        f"pnpm assets only in Dockerfile {sorted(pnpm_assets - locked_assets)},"
-        f" only in mise.lock {sorted(locked_assets - pnpm_assets)}"
-    )
-for error in errors:
-    print(f"Dockerfile does not match mise.lock: {error}", file=sys.stderr)
-sys.exit(1 if errors else 0)
-'''
+[tasks.commitlint]
+description = "commit message を Conventional Commits で検査する。commit-msg の hook が message のファイルを --edit <file> で渡して実行する"
+# 依存は tools/commitlint/pnpm-lock.yaml で固定し、web と同じく公開から 7 日未満の版を入れない (tools/commitlint/pnpm-workspace.yaml)。
+# ブランチの切り替えで lockfile が変わっても古い依存で検査しないよう、毎回 lockfile と揃える。
+# --cwd: hook が渡す message のパスと --config は、リポジトリのルートからの相対パスで解決する。
+run = [
+  "pnpm --dir tools/commitlint install --frozen-lockfile --silent",
+  "pnpm --dir tools/commitlint exec commitlint --cwd ../.. --config tools/commitlint/commitlint.config.mjs",
+]
 
 [tasks.clean]
 description = "キャッシュと coverage の生成物を削除する"
@@ -269,7 +240,8 @@ run = [
 
 [tasks.docs]
 description = "README.md のタスク一覧を、mise.toml のタスクの定義から生成し直す。mise.toml か README.md を commit するときは hook が自動で実行する"
-run = "mise generate task-docs --inject --output README.md"
+# mise generate task-docs は mise.local.toml や mise.<env>.toml (MISE_ENV と、auto_env が有効なら OS 名で選ぶ) などの個人の設定のタスクも書き出すので、このリポジトリの mise.toml だけを読ませる。
+run = "MISE_ENV= MISE_AUTO_ENV=0 MISE_OVERRIDE_CONFIG_FILENAMES=mise.toml mise generate task-docs --inject --output README.md"
 
 [hooks]
 # uv sync で api/.venv を、pnpm install で web/node_modules を用意し、prek install で git hooks (pre-commit / pre-push / commit-msg / pre-merge-commit) を登録する。

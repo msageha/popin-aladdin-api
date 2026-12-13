@@ -104,7 +104,7 @@ flowchart LR
 - API の要求と応答の型は OpenAPI から生成し、ボタンのラベルなどは API の列挙型 (`LightButton`・`ProjectorKey`・`PlayMode`) をキーにした `Record` で持ちます。API の変更で web UI が合わなくなると、`mise run lint-web` (型を生成し直してから検査する) が失敗します。
 - デバイスを操作するリクエストは `useOperation` が、ページ内のすべてのパネルを通して操作した順に 1 つずつ送ります。API はリクエストを受け付けた順に処理しますが、ブラウザは並行して送ったリクエストの到着順を保証しないので、「下」→「決定」のような操作の順が入れ替わらないようにします。
 - 開発中は `mise run dev` (API サーバー) と `mise run dev-web` を並べて起動し、`http://127.0.0.1:4321/static/` を開きます。dev サーバーは `/api` を API サーバーへ転送し、コードの変更をすぐ反映します。
-- Docker のイメージは、node の stage で `web/` を build し、`/app/src/api/static/` に入れます。手元の `mise run build-web` の結果は使いません。
+- Docker のイメージは、`mise.lock` の node・pnpm を mise で入れた stage で `web/` を build し、`/app/src/api/static/` に入れます。手元の `mise run build-web` の結果は使いません。
 
 ## テスト
 
@@ -148,14 +148,14 @@ shell が無いので、`docker exec <container> sh` で入れず、shell を前
 
 ## ツールと依存
 
-| 対象                                                                                                        | 固定する場所                                                                                  | 変えたとき                                                                                                                                                            |
-| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ツール (uv / node / pnpm / prek / dprint / jactionlint / shellcheck / hadolint / typos / zizmor / gitleaks) | `mise.toml` の `[tools]` (exact version)、`mise.lock` (プラットフォームごとの URL / checksum) | `mise lock` で `mise.lock` を追従させ、同じ commit に含める (古いか無いと、CI のツールの導入が失敗する)                                                               |
-| Python 本体                                                                                                 | `.python-version` (3.14 の minor)                                                             | uv が手元・CI・Docker の build で同じ minor を取得する。上げる前に依存とツールの対応を確かめる (Renovate の対象外)                                                    |
-| Python の依存                                                                                               | `pyproject.toml`、`uv.lock`                                                                   | `mise exec -- uv lock --project api` で `uv.lock` を更新し、同じ commit に含める                                                                                      |
-| Web UI の依存                                                                                               | `web/package.json`、`web/pnpm-lock.yaml`                                                      | `mise exec -- pnpm --dir web add <package>` で更新する。`web/pnpm-workspace.yaml` の `minimumReleaseAge` で、公開から 7 日経っていない版は入れない                    |
-| Docker の node と pnpm                                                                                      | `Dockerfile` の node のイメージと、pnpm の配布物の `ADD` の URL と sha256                     | `mise.toml` の node・pnpm と同じ版にする (sha256 は `mise.lock` の linux-x64・linux-arm64 の値)。`mise run check-docker-pins` (docker-pins hook) が食い違いを検査する |
-| CI の mise 本体                                                                                             | `.github/workflows/ci.yaml` の各 job の `jdx/mise-action` の `version`                        | 全 job で同じ版にする。action はダウンロードした mise を、その版の署名付きの checksum で検証する                                                                      |
+| 対象                                                                                                        | 固定する場所                                                                                  | 変えたとき                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ツール (uv / node / pnpm / prek / dprint / jactionlint / shellcheck / hadolint / typos / zizmor / gitleaks) | `mise.toml` の `[tools]` (exact version)、`mise.lock` (プラットフォームごとの URL / checksum) | `mise lock` で `mise.lock` を追従させ、同じ commit に含める (古いか無いと、CI のツールの導入が失敗する)                                                  |
+| Python 本体                                                                                                 | `.python-version` (3.14 の minor)                                                             | uv が手元・CI・Docker の build で同じ minor を取得する。上げる前に依存とツールの対応を確かめる (Renovate の対象外)                                       |
+| Python の依存                                                                                               | `pyproject.toml`、`uv.lock`                                                                   | `mise exec -- uv lock --project api` で `uv.lock` を更新し、同じ commit に含める                                                                         |
+| Web UI の依存                                                                                               | `web/package.json`、`web/pnpm-lock.yaml`                                                      | `mise exec -- pnpm --dir web add <package>` で更新する。`web/pnpm-workspace.yaml` の `minimumReleaseAge` で、公開から 7 日経っていない版は入れない       |
+| commitlint の依存                                                                                           | `tools/commitlint/package.json`、`tools/commitlint/pnpm-lock.yaml`                            | `mise exec -- pnpm --dir tools/commitlint add -D <package>` で更新する。7 日の猶予は Web UI の依存と同じく `tools/commitlint/pnpm-workspace.yaml` で守る |
+| CI の mise 本体                                                                                             | `.github/workflows/ci.yaml` の各 job の `jdx/mise-action` の `version`                        | 全 job で同じ版にする。action はダウンロードした mise を、その版の署名付きの checksum で検証する                                                         |
 
 CI もローカルも同じ `mise.lock` からツールを解決するので、CI の検査をローカルで再現できます。
 
@@ -190,7 +190,6 @@ commit が `.git/hooks/pre-commit.legacy` から失敗するときは、以前�
 | jactionlint                                                 |     ✓      |    ✓    | workflow                                           | workflow の静的検査                                                                                   |
 | zizmor                                                      |     ✓      |    ✓    | `.github/`・`.pre-commit-config.yaml`・`mise.toml` | workflow と hook の設定のセキュリティ監査 (`mise run zizmor`)                                         |
 | hadolint                                                    |     ✓      |    ✓    | Dockerfile                                         | Dockerfile の静的検査                                                                                 |
-| docker-pins                                                 |     ✓      |    ✓    | `Dockerfile`・`mise.lock`                          | `Dockerfile` の node・pnpm が `mise.lock` と同じ版か検査する (`mise run check-docker-pins`)           |
 | typos                                                       |     ✓      |    ✓    | 全ファイル                                         | 英単語の typo を検査する                                                                              |
 | gitleaks                                                    |     ✓      |    -    | staged の差分                                      | secret を検出する                                                                                     |
 | commitlint                                                  | commit-msg |    -    | commit message                                     | Conventional Commits (`type(scope): subject`) か検査する                                              |
@@ -214,7 +213,7 @@ commit が `.git/hooks/pre-commit.legacy` から失敗するときは、以前�
 | [typos](https://github.com/crate-ci/typos)                              | `typos.toml`                           | 綴りを米国英語に揃える。lock file (`uv.lock`・`mise.lock`・`pnpm-lock.yaml`) は対象外                                                                                                                                                               |
 | [zizmor](https://docs.zizmor.sh/)                                       | `mise.toml` の `zizmor` タスク         | `--persona auditor` で false positive を含む全 finding を、`--strict-collection` で解析できない入力を失敗にし、`--no-ignores --no-config` で除外を効かせない                                                                                        |
 | [gitleaks](https://github.com/gitleaks/gitleaks)                        | -                                      | hook は staged の差分、CI の `gitleaks` job はコミット履歴全体を検査する                                                                                                                                                                            |
-| [commitlint](https://commitlint.js.org/)                                | `commitlint.config.mjs`                | prek が node と依存を隔離した環境に用意する                                                                                                                                                                                                         |
+| [commitlint](https://commitlint.js.org/)                                | `tools/commitlint/`                    | hook は `mise run commitlint` を呼ぶ。依存は `tools/commitlint/pnpm-lock.yaml` で推移的な依存まで固定し、web と同じく公開から 7 日未満の版を入れない                                                                                                |
 
 lint の指摘を抑制するときの書き方です。設定を緩めず、誤検知と外部の仕様のために直せない箇所だけを、理由のコメントを添えて除外します。
 
@@ -237,12 +236,12 @@ ZIZMOR_GITHUB_TOKEN=$(gh auth token) mise run zizmor
 `.github/workflows/ci.yaml` は、pull request で次の job を並列に実行します。main への push では実行しません (main は PR 必須で、PR の CI を通ったものだけが入ります)。
 job の `name` がそのまま required status check の名前になります。
 
-| job                               | 内容                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prek`                            | online audit 込みの zizmor を token を渡す別の step で実行してから、`mise run pre-commit` で全追跡ファイルに pre-commit stage の hook を実行する (`no-commit-to-branch` を除く)。`mise.lock` の不整合は mise の導入で、`uv.lock` の不整合は `lint` hook で、`web/pnpm-lock.yaml` の不整合は `lint-web` hook が先に実行する `pnpm install --frozen-lockfile` で失敗する (mise の postinstall の hook は失敗しても警告だけで続行する) |
-| `gitleaks`                        | コミット履歴全体の secret を検出する                                                                                                                                                                                                                                                                                                                                                                                                |
-| `verify`                          | `mise run test`                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `image (amd64)` / `image (arm64)` | 各 arch の runner で `mise run check-image` (Web UI の build を含む)                                                                                                                                                                                                                                                                                                                                                                |
+| job                               | 内容                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prek`                            | online audit 込みの zizmor を token を渡す別の step で実行してから、`mise run pre-commit` で全追跡ファイルに pre-commit stage の hook を実行する (`no-commit-to-branch` を除く)。続けて `mise run commitlint --print-config` で commitlint の依存と設定を確かめる。`mise.lock` の不整合は mise の導入で、`uv.lock` の不整合は `lint` hook で、`web/pnpm-lock.yaml` の不整合は `lint-web` hook が先に実行する `pnpm install --frozen-lockfile` で失敗する (mise の postinstall の hook は失敗しても警告だけで続行する) |
+| `gitleaks`                        | コミット履歴全体の secret を検出する                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `verify`                          | `mise run test`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `image (amd64)` / `image (arm64)` | 各 arch の runner で `mise run check-image` (Web UI の build を含む)                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 CI は mise を `MISE_LOCKED=1` で動かすので、mise がツールを入れるとき、runner のプラットフォームの URL と checksum が `mise.lock` に無ければ (`mise.lock` を消した場合も含めて) 失敗します。
 workflow の `uses:` は commit SHA で固定し、バージョンをコメントで併記します。
@@ -250,22 +249,21 @@ workflow の `uses:` は commit SHA で固定し、バージョンをコメン�
 ## 依存関係の更新 (Renovate)
 
 `renovate.json` の設定で [Renovate](https://docs.renovatebot.com/) が更新の PR を作ります (Renovate GitHub App をこのリポジトリで有効にしておく)。
-PR は毎週月曜 9 時前 (Asia/Tokyo。lockfile の再解決は Renovate の既定の月曜 4 時前) の時間帯に作られます。Renovate は CI の結果を PR を作った回より後の実行で確かめて merge するので、自動で merge する PR はこの時間帯の外でも更新・merge し、人手でレビューする PR への追加の更新はこの時間帯にだけ行います (脆弱性の alert による更新は、曜日と 7 日の猶予を待たずに作られます)。
+PR は毎週月曜 9 時前 (Asia/Tokyo。lockfile の再解決は Renovate の既定の月曜 4 時前) の時間帯に作られます。Renovate は CI の結果を PR を作った回より後の実行で確かめて merge するので、自動で merge する PR はこの時間帯の外でも更新・merge し、人手でレビューする PR への追加の更新はこの時間帯にだけ行います (脆弱性の alert による更新は、曜日と 7 日の猶予を待たずに作られ、種類によらず人手でレビューして merge します)。
 
-| 対象                                                                                                                                                                                                                                                                                                                                                                                   | PR                          | merge                                                                      |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------- |
-| major 以外の版の更新: `pyproject.toml` の依存と `uv.lock`、`web/package.json` の依存と `web/pnpm-lock.yaml`、`mise.toml` のツール (node・pnpm 以外) と `mise.lock`、`.pre-commit-config.yaml` の hook の `rev` と `additional_dependencies`、workflow の `uses:` と `jdx/mise-action` の mise の `version`、`dprint.json` の plugin、`Dockerfile` の Docker Hub のイメージ (node 以外) | 1 つにまとめる              | 公開から 7 日経過後、全 status check が通れば Renovate が自動で merge する |
-| 版の変わらない digest の更新と pin、`Dockerfile` の GHCR・GCR のベースイメージ (major 以外)                                                                                                                                                                                                                                                                                            | ほかとは別の 1 つにまとめる | 人手でレビューして merge する                                              |
-| `uv.lock`・`web/pnpm-lock.yaml` の再解決 (`lockFileMaintenance`、週次)                                                                                                                                                                                                                                                                                                                 | 単独                        | CI が通れば自動で merge する                                               |
-| node と pnpm の major 以外の版の更新 (`mise.toml` と `Dockerfile`)                                                                                                                                                                                                                                                                                                                     | 1 つにまとめる              | 公開から 7 日経過後、全 status check が通れば Renovate が自動で merge する |
-| node と pnpm の major (`mise.toml` と `Dockerfile`)                                                                                                                                                                                                                                                                                                                                    | 1 つにまとめる              | 人手でレビューして merge する                                              |
-| そのほかの major の更新                                                                                                                                                                                                                                                                                                                                                                | 個別                        | 人手でレビューして merge する                                              |
+| 対象                                                                                                                                                                                                                                                                                                                                                                         | PR                                                 | merge                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------- |
+| major 以外の版の更新: `pyproject.toml` の依存と `uv.lock`、`web/package.json` の依存と `web/pnpm-lock.yaml`、`mise.toml` のツール (node・pnpm を含み、jactionlint を除く) と `mise.lock`、`tools/commitlint/package.json` の依存と `tools/commitlint/pnpm-lock.yaml`、`jdx/mise-action` の mise の `version`、`dprint.json` の plugin、`Dockerfile` の Docker Hub のイメージ | 1 つにまとめる                                     | 公開から 7 日経過後、全 status check が通れば Renovate が自動で merge する |
+| 版の変わらない digest の更新と pin、major 以外の `Dockerfile` の GHCR・GCR のベースイメージ・workflow の `uses:`・hook の `rev`・`mise.toml` の jactionlint                                                                                                                                                                                                                  | ほかとは別の 1 つにまとめる                        | 人手でレビューして merge する                                              |
+| `uv.lock` と、web と `tools/commitlint` の `pnpm-lock.yaml` の再解決 (`lockFileMaintenance`、週次)                                                                                                                                                                                                                                                                           | 単独                                               | CI が通れば自動で merge する                                               |
+| major の更新                                                                                                                                                                                                                                                                                                                                                                 | 個別 (同じ monorepo のパッケージは 1 つにまとめる) | 人手でレビューして merge する                                              |
 
 - 版の変わらない digest の更新は、tag を別の commit や image に付け替えたときに起きます。乗っ取られた action やイメージの公開でもこの形になるので、自動では merge しません。
-- node・pnpm は `mise.toml` と `Dockerfile` の更新候補を Renovate が別々に選ぶので、片方だけが 7 日の猶予を満たした週は片方だけが上がります。その PR は docker-pins の検査で CI が失敗して自動では merge されず、両方が同じ版に揃った更新で通ります。ほかの依存の自動 merge を止めないよう、node・pnpm はほかと別の PR にしています。
+- Docker の Web UI の stage は node・pnpm を `mise.lock` から入れるので、手元・CI・Docker の node・pnpm は `mise.toml` の更新で揃って上がります。
 - GHCR・GCR のベースイメージ (uv・distroless) は、Renovate が公開日時を取得できないので、7 日の猶予を置けません。公開日時が無くても PR を作り (`minimumReleaseAgeBehaviour: timestamp-optional`)、自動では merge しません。
+- workflow の action、pre-commit の hook、mise の aqua backend のツール (jactionlint) は、Renovate が GitHub の tag で版を判定し、release も annotated tag も無い tag では tag が指す commit の日時を公開日時とみなします。古い commit に後から付けた tag は 7 日の猶予を満たしたとみなされるので、版の更新も自動では merge しません。
 - イメージの Python の patch version (と同梱の OpenSSL 等) は uv の版で決まり、uv の更新で変わることがあります。
-- lockfile の再解決には公開日時が無いので、7 日の猶予は `pyproject.toml` の `exclude-newer` と `web/pnpm-workspace.yaml` の `minimumReleaseAge` で守ります。`mise.toml` のツールは exact version なので、`mise.lock` の再解決は行いません。
+- lockfile の再解決には公開日時が無いので、7 日の猶予は `pyproject.toml` の `exclude-newer` と、web と `tools/commitlint` の `pnpm-workspace.yaml` の `minimumReleaseAge` で守ります。`mise.toml` のツールは exact version なので、`mise.lock` の再解決は行いません。
 
 次は Renovate の対象外で、手で上げます。
 
@@ -276,15 +274,15 @@ PR は毎週月曜 9 時前 (Asia/Tokyo。lockfile の再解決は Renovate の�
 
 ファイルで管理できないリポジトリの設定です (ruleset と secret scanning は public リポジトリなので使えます)。required checks は「CI」の job の `name` に合わせます。
 
-| 設定            | 内容                                                                                           |
-| --------------- | ---------------------------------------------------------------------------------------------- |
-| merge           | squash のみ (タイトルは `COMMIT_OR_PR_TITLE`)。merge 後にブランチを自動で削除する。wiki は無効 |
-| ruleset (main)  | PR 必須・CI 必須・squash merge のみ・force push と削除の禁止・linear history                   |
-| secret scanning | push protection と non-provider patterns を有効にする                                          |
-| Actions         | GitHub 公式・verified creator と `jdx/mise-action` だけを許可し、SHA pin を必須にする          |
-| Dependabot      | 脆弱性の alert だけを有効にする (更新の PR は Renovate が作るので security updates は使わない) |
+| 設定            | 内容                                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| merge           | squash のみ (タイトルは `COMMIT_OR_PR_TITLE`)。merge 後にブランチを自動で削除する。GitHub の auto-merge と wiki は無効       |
+| ruleset (main)  | PR 必須・CI 必須 (base の最新を取り込んだ状態で)・会話の解決必須・squash merge のみ・force push と削除の禁止・linear history |
+| secret scanning | push protection を有効にする (non-provider patterns は、個人の public リポジトリでは API が 200 を返しても有効にならない)    |
+| Actions         | GitHub 公式・verified creator と `jdx/mise-action` だけを許可し、SHA pin を必須にする                                        |
+| Dependabot      | 脆弱性の alert だけを有効にする (更新の PR は Renovate が作るので security updates は使わない)                               |
 
-次のコマンドで設定します。
+次のコマンドで設定します (ruleset の `POST` は新規作成なので、既存の ruleset を変えるときは GitHub の画面か ruleset の ID を指定した `PUT` で行う)。
 
 ```sh
 REPO=msageha/popin-aladdin-api
@@ -298,6 +296,7 @@ gh api -X PATCH "repos/$REPO" --input - <<'JSON'
   "squash_merge_commit_title": "COMMIT_OR_PR_TITLE",
   "squash_merge_commit_message": "COMMIT_MESSAGES",
   "delete_branch_on_merge": true,
+  "allow_auto_merge": false,
   "has_wiki": false
 }
 JSON
@@ -319,12 +318,12 @@ gh api -X POST "repos/$REPO/rulesets" --input - <<'JSON'
       "dismiss_stale_reviews_on_push": false,
       "require_code_owner_review": false,
       "require_last_push_approval": false,
-      "required_review_thread_resolution": false,
+      "required_review_thread_resolution": true,
       "allowed_merge_methods": ["squash"]
     }},
     {"type": "required_status_checks", "parameters": {
       "do_not_enforce_on_create": false,
-      "strict_required_status_checks_policy": false,
+      "strict_required_status_checks_policy": true,
       "required_status_checks": [
         {"context": "prek", "integration_id": 15368},
         {"context": "gitleaks", "integration_id": 15368},
@@ -342,8 +341,7 @@ gh api -X PATCH "repos/$REPO" --input - <<'JSON'
 {
   "security_and_analysis": {
     "secret_scanning": {"status": "enabled"},
-    "secret_scanning_push_protection": {"status": "enabled"},
-    "secret_scanning_non_provider_patterns": {"status": "enabled"}
+    "secret_scanning_push_protection": {"status": "enabled"}
   }
 }
 JSON
@@ -358,4 +356,5 @@ JSON
 
 # Dependabot alerts
 gh api -X PUT "repos/$REPO/vulnerability-alerts"
+gh api -X DELETE "repos/$REPO/automated-security-fixes"
 ```
