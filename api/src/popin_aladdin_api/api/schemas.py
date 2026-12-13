@@ -1,7 +1,9 @@
 import json
+import re
 from typing import Annotated
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -31,6 +33,23 @@ def _reject_non_number(value: object) -> object:
 # int の変換が受け付ける値から boolean と文字列だけを除く。type 文で定義すると、Field の ge / le が
 # JSON Schema の minimum / maximum にならない (pydantic 2.14) ので代入で定義する。
 JsonInt = Annotated[int, BeforeValidator(_reject_non_number)]
+
+# XML 1.0 の Char に含まれない文字。文字参照 (&#0; など) にしても XML として不正になる。孤立した surrogate は
+# _Request が拒む。
+_XML_INVALID_CHARS = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]")
+
+
+def _reject_xml_invalid_chars[T](value: T) -> T:
+    if isinstance(value, str) and _XML_INVALID_CHARS.search(value):
+        raise PydanticCustomError(
+            "xml_char", "String should not contain characters that XML 1.0 forbids"
+        )
+    return value
+
+
+# デバイスへ送る XML (SOAP・DIDL-Lite) に入る文字列。type 文で定義すると、併せて指定する Field の pattern が
+# JSON Schema に出ないので代入で定義する。
+XmlText = Annotated[str, AfterValidator(_reject_xml_invalid_chars)]
 
 
 class _Request(BaseModel):
@@ -90,21 +109,21 @@ class PlayModeRequest(_Request):
 
 
 class PlayRequest(_Request):
-    speed: str = Field(
+    speed: XmlText = Field(
         default="1", description="再生速度 (UPnP の Speed)", examples=["1"]
     )
 
 
 class CastRequest(_Request):
-    uri: str = Field(
+    uri: XmlText = Field(
         pattern=r"^[A-Za-z][A-Za-z0-9+.-]*://",
         description="デバイスの LAN から到達できるメディアの絶対 URL",
         examples=["http://192.168.1.50:8200/video/sample.mp4"],
     )
-    title: str = Field(
+    title: XmlText = Field(
         default="popin-aladdin-api", description="生成する DIDL-Lite に入れる dc:title"
     )
-    upnp_class: str = Field(
+    upnp_class: XmlText = Field(
         default="object.item.videoItem",
         description="DIDL-Lite の upnp:class",
         examples=[
@@ -113,7 +132,7 @@ class CastRequest(_Request):
             "object.item.imageItem",
         ],
     )
-    metadata: str | None = Field(
+    metadata: XmlText | None = Field(
         default=None,
         description="DIDL-Lite XML を明示する場合に指定。省略時は title / upnp_class から生成",
     )
@@ -172,7 +191,10 @@ class SoapRequest(_Request):
     action: XmlName = Field(
         description="SOAP アクション名", examples=["GetTransportInfo"]
     )
-    args: dict[XmlName, SoapValue] = Field(
+    # str 以外も受けるので XmlText は使えない。union の検証の後で文字列の値だけを検査する。
+    args: dict[
+        XmlName, Annotated[SoapValue, AfterValidator(_reject_xml_invalid_chars)]
+    ] = Field(
         default_factory=dict,
         description="アクション引数。この順に送る。boolean は 0 / 1、null は空文字列で送る",
         examples=[{"InstanceID": 0}],
