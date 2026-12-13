@@ -83,10 +83,11 @@ web/
   astro.config.mjs     base (/static)・CSP・dev サーバーの /api の proxy
   biome.jsonc          lint と整形 (biome)。JSON・YAML は dprint が整形する
   src/
-    pages/             index.astro (リモコン)・device.astro (デバイスの情報と診断)
+    pages/             index.astro (リモコン)・device.astro (くわしい情報: 接続の確認と診断)
     layouts/           共通のヘッダー
     components/        remote/・device/ がページごとのパネル、ui.tsx が共通の部品
     hooks/useRequest.ts  API の呼び出しの結果・失敗・送信中の状態
+    hooks/useFlash.ts  操作が届いたことを数秒だけ見せる知らせ
     lib/inOrder.ts     デバイスを操作するリクエストを、画面で操作した順に 1 つずつ送る
     api/client.ts      openapi-fetch の client と、失敗を画面の文言にする処理
     api/schema.d.ts    mise run openapi-types が API の OpenAPI から生成する型 (追跡しない)

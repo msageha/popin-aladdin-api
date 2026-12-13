@@ -10,9 +10,13 @@ export function DiscoverPanel() {
   const [wait, setWait] = useState(3);
 
   return (
-    <Panel title="LAN の Aladdin を探す" error={request.error}>
+    <Panel
+      title="ネットワーク上のプロジェクターを探す"
+      description="このサーバーと同じネットワーク (LAN) にある popIn Aladdin を探します。"
+      error={request.error}
+    >
       <form
-        className="flex items-center gap-2 text-sm"
+        className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void request.run((signal) =>
@@ -38,7 +42,7 @@ export function DiscoverPanel() {
         </Button>
       </form>
       {request.data?.length === 0 ? (
-        <p className="text-neutral-500 text-sm dark:text-neutral-400">
+        <p className="text-neutral-600 dark:text-neutral-400">
           応答した Aladdin はありませんでした。電源が入っているかと、API サーバーと同じ LAN
           にあるかを確かめてください。
         </p>

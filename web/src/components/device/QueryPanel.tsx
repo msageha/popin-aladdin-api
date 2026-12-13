@@ -1,7 +1,7 @@
 import { Button, Panel, ResultTable } from "@/components/ui";
 import { useRequest } from "@/hooks/useRequest";
 
-/** 「取得」で値を取りに行き、項目の表で見せる。デバイスに問い合わせるので、開いただけでは取りに行かない。 */
+/** 「見る」で値を取りに行き、項目の表で見せる。デバイスに問い合わせるので、開いただけでは取りに行かない。 */
 export function QueryPanel({
   title,
   load,
@@ -17,7 +17,7 @@ export function QueryPanel({
       error={request.error}
       actions={
         <Button disabled={request.pending} onClick={() => request.run(load)}>
-          {request.pending ? "取得中…" : "取得"}
+          {request.pending ? "確認中…" : "見る"}
         </Button>
       }
     >

@@ -34,9 +34,14 @@ export function SoapPanel() {
   const [argsError, setArgsError] = useState<string | null>(null);
 
   return (
-    <Panel title="SOAP アクションを送る" error={request.error}>
+    <Panel
+      title="SOAP アクションを送る"
+      description="くわしい人向け: UPnP の SOAP アクションを直接送ります。"
+      // 引数の誤りを見せている間は、前の送信の失敗を重ねて見せない。
+      error={argsError ? null : request.error}
+    >
       <form
-        className="flex flex-col gap-2 text-sm"
+        className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           const parsed = parseArgs(argsText);

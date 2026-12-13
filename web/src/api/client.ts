@@ -31,7 +31,7 @@ const HTTP_UNPROCESSABLE_CONTENT = 422;
 const HTTP_BAD_GATEWAY = 502;
 const HTTP_GATEWAY_TIMEOUT = 504;
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
     this.name = "ApiError";

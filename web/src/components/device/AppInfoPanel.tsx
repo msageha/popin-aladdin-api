@@ -11,7 +11,11 @@ export function AppInfoPanel() {
   const [packageName, setPackageName] = useState("");
 
   return (
-    <Panel title="アプリの有無と版" error={request.error}>
+    <Panel
+      title="アプリが入っているか調べる"
+      description="Android の package 名で調べます。"
+      error={request.error}
+    >
       <form
         className="flex gap-2"
         onSubmit={(event) => {
@@ -46,7 +50,7 @@ export function AppInfoPanel() {
       </form>
       {request.data ? (
         <>
-          <p className="text-sm">{request.data.queried} の結果</p>
+          <p className="font-medium">{request.data.queried} の結果</p>
           <ResultTable value={request.data.info} />
         </>
       ) : null}

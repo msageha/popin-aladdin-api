@@ -4,10 +4,11 @@ import { DiscoverPanel } from "@/components/device/DiscoverPanel";
 import { MaintenancePanel } from "@/components/device/MaintenancePanel";
 import { QueryPanel } from "@/components/device/QueryPanel";
 import { SoapPanel } from "@/components/device/SoapPanel";
+import { useHydrated } from "@/hooks/useHydrated";
 
 const QUERIES = [
   {
-    title: "API サーバー",
+    title: "このサーバーの状態",
     load: (signal: AbortSignal) => unwrap(api.GET("/api/health", { signal })),
   },
   {
@@ -57,18 +58,25 @@ const QUERIES = [
 ];
 
 export function DevicePage() {
+  // React が動き出すまでは操作させない (その間にフォームを送ると、ページが読み直されて入力が消える)。
+  const hydrated = useHydrated();
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div className="flex flex-col gap-4">
-        {QUERIES.map(({ title, load }) => (
-          <QueryPanel key={title} title={title} load={load} />
-        ))}
-      </div>
-      <div className="flex flex-col gap-4">
-        <MaintenancePanel />
-        <AppInfoPanel />
-        <DiscoverPanel />
-        <SoapPanel />
+    <div className="flex flex-col gap-6" inert={!hydrated}>
+      <p className="rounded-2xl bg-blue-50 p-4 text-blue-900 dark:bg-blue-950 dark:text-blue-100">
+        つながり具合の確認や、くわしい情報を見るための画面です。ふだんの操作は「リモコン」の画面で行えます。
+      </p>
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          <MaintenancePanel />
+          {QUERIES.map(({ title, load }) => (
+            <QueryPanel key={title} title={title} load={load} />
+          ))}
+        </div>
+        <div className="flex flex-col gap-4">
+          <AppInfoPanel />
+          <DiscoverPanel />
+          <SoapPanel />
+        </div>
       </div>
     </div>
   );
