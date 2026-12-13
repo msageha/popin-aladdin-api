@@ -8,9 +8,6 @@
   "lockFileMaintenance": {
     "enabled": true
   },
-  "pre-commit": {
-    "enabled": true
-  },
   "pyenv": {
     "description": "api/.python-version の Python の minor は、依存とツールの対応を確かめてから手で上げる",
     "enabled": false
@@ -88,7 +85,7 @@
       "updateNotScheduled": false
     },
     {
-      "description": "GitHub の tag で版を判定する更新 (workflow の action、pre-commit の hook、mise の aqua backend のツール) は、release も annotated tag も無い tag だと tag が指す commit の日時を公開日時とみなす。古い commit に後から付けた tag は 7 日の猶予を満たしたとみなされるので、版の更新も人手でレビューする PR に入れる (上の GHCR・GCR と同じく schedule の外では更新しない)",
+      "description": "GitHub の tag で版を判定する更新 (workflow の action、mise の aqua backend のツール) は、release も annotated tag も無い tag だと tag が指す commit の日時を公開日時とみなす。古い commit に後から付けた tag は 7 日の猶予を満たしたとみなされるので、版の更新も人手でレビューする PR に入れる (上の GHCR・GCR と同じく schedule の外では更新しない)",
       "matchDatasources": [
         "github-tags"
       ],
