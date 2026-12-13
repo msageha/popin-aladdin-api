@@ -240,8 +240,8 @@ run = [
 
 [tasks.docs]
 description = "README.md のタスク一覧を、mise.toml のタスクの定義から生成し直す。mise.toml か README.md を commit するときは hook が自動で実行する"
-# mise generate task-docs は mise.local.toml や MISE_ENV で読む mise.<env>.toml などの個人の設定のタスクも書き出すので、このリポジトリの mise.toml だけを読ませる。
-run = "MISE_ENV= MISE_OVERRIDE_CONFIG_FILENAMES=mise.toml mise generate task-docs --inject --output README.md"
+# mise generate task-docs は mise.local.toml や mise.<env>.toml (MISE_ENV と、auto_env が有効なら OS 名で選ぶ) などの個人の設定のタスクも書き出すので、このリポジトリの mise.toml だけを読ませる。
+run = "MISE_ENV= MISE_AUTO_ENV=0 MISE_OVERRIDE_CONFIG_FILENAMES=mise.toml mise generate task-docs --inject --output README.md"
 
 [hooks]
 # uv sync で api/.venv を、pnpm install で web/node_modules を用意し、prek install で git hooks (pre-commit / pre-push / commit-msg / pre-merge-commit) を登録する。
