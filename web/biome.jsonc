@@ -84,7 +84,9 @@
           }
         },
         // ブラウザでだけ動くコードなので、`window` のまま書く。
-        "useGlobalThis": "off"
+        "useGlobalThis": "off",
+        // 既定の severity は info で、--error-on-warnings でも CI を失敗させないので、error に上げる。
+        "useFilenamingConvention": "error"
       },
       "suspicious": {
         "preset": "all"
@@ -146,11 +148,11 @@
             "noUnresolvedImports": "off"
           },
           "style": {
-            // Astro のコンポーネントは default export なので、ファイル名を export 名と照合できない。Astro の慣習の PascalCase を許す。
+            // Astro のコンポーネントは default export なので、ファイル名を export 名と照合できない。Astro の慣習の PascalCase のコンポーネント名と、URL になる kebab-case のページ名を許す。
             "useFilenamingConvention": {
-              "level": "on",
+              "level": "error",
               "options": {
-                "filenameCases": ["camelCase", "kebab-case", "PascalCase"]
+                "filenameCases": ["kebab-case", "PascalCase"]
               }
             }
           }
