@@ -1,0 +1,55 @@
+import { useState } from "react";
+
+import { api, type Schemas, unwrap } from "@/api/client";
+import { Button, INPUT_CLASS, Panel, ResultTable } from "@/components/ui";
+import { useRequest } from "@/hooks/useRequest";
+
+/** Android の package 名で、アプリがインストールされているかと版を調べる。 */
+export function AppInfoPanel() {
+  // 照会中に入力欄を書き換えても取り違えないよう、結果は照会した package 名と組で持つ。
+  const request = useRequest<{ queried: string; info: Schemas["RemoteAppInfo"] }>();
+  const [packageName, setPackageName] = useState("");
+
+  return (
+    <Panel title="アプリの有無と版" error={request.error}>
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const queried = packageName;
+          void request.run(async (signal) => ({
+            queried,
+            info: await unwrap(
+              api.GET("/api/remote/apps/{package}", {
+                params: { path: { package: queried } },
+                signal,
+              }),
+            ),
+          }));
+        }}
+      >
+        <input
+          type="text"
+          required={true}
+          // API が受け付ける package 名 (ドット区切りの識別子) と同じ形。
+          pattern="[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+"
+          title="jp.co.tver.tvapp のような、ドットで区切った package 名を入力してください"
+          value={packageName}
+          aria-label="package 名"
+          placeholder="jp.co.tver.tvapp"
+          className={INPUT_CLASS}
+          onChange={(event) => setPackageName(event.currentTarget.value)}
+        />
+        <Button type="submit" disabled={request.pending}>
+          調べる
+        </Button>
+      </form>
+      {request.data ? (
+        <>
+          <p className="text-sm">{request.data.queried} の結果</p>
+          <ResultTable value={request.data.info} />
+        </>
+      ) : null}
+    </Panel>
+  );
+}

@@ -2,6 +2,9 @@
 # Python 本体は mise ではなく uv が api/.python-version に従って取得する。
 [tools]
 uv = "0.13.10"
+# web/ の build と検査に使う。Docker の build (api/Dockerfile) の node の image と pnpm の配布物も同じ版にする
+node = "26.14.0"
+pnpm = "12.27.0"
 prek = "0.5.12"
 # actionlint の後継の fork。aqua の backend で入れ、取得物を checksum と GitHub の attestation で検証する (mise.lock の provenance)。
 "aqua:jdx/jactionlint" = "2.7.0"
@@ -15,6 +18,8 @@ shellcheck = "0.11.0"
 
 [env]
 POPIN_ALADDIN_HOST = "http://172.16.1.113"
+# astro は、既定では build と dev のたびに利用状況を telemetry.astro.build へ送る。
+ASTRO_TELEMETRY_DISABLED = "1"
 
 [tasks.dev]
 dir = "{{config_root}}/api"
@@ -72,6 +77,63 @@ run = [
   "uv run --locked ruff format .",
 ]
 
+[tasks.install-web]
+description = "web UI の依存を web/pnpm-lock.yaml どおりに入れる"
+run = "pnpm --dir web install --frozen-lockfile"
+
+[tasks.dev-web]
+description = """
+web UI の開発サーバーを http://localhost:4321/static/ で起動する (コードを変更すると自動で反映する)。
+
+/api へのリクエストは http://127.0.0.1:8000 (mise run dev で起動した API サーバー) へ転送する。
+"""
+depends = ["install-web"]
+run = "pnpm --dir web run dev"
+
+[tasks.build-web]
+description = "web UI を build し、API サーバーが /static/ で配信する api/src/popin_aladdin_api/static/ に置く"
+depends = ["install-web"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+pnpm --dir web run build
+find api/src/popin_aladdin_api/static -mindepth 1 ! -name .gitkeep -delete
+cp -R web/dist/. api/src/popin_aladdin_api/static/
+"""
+
+[tasks.openapi-types]
+description = "API の OpenAPI から、web UI の TypeScript の型 (web/src/api/schema.d.ts) を生成する"
+depends = ["install-web"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+uv run --locked --project api python -c 'import json, sys; from popin_aladdin_api.main import app; json.dump(app.openapi(), sys.stdout)' > "$work/openapi.json"
+# 既定値のある項目は、要求の本文では省ける。openapi-typescript の既定 (default-non-nullable) はそれを必須の型にするので外す。
+pnpm --dir web exec openapi-typescript "$work/openapi.json" --default-non-nullable false --output src/api/schema.d.ts
+"""
+
+[tasks.lint-web]
+description = """
+web UI のコードを、ファイルを書き換えずに検査する (型・lint・整形)。
+
+型は API の OpenAPI から生成し直してから検査するので、API の変更で web UI が壊れたときも失敗する。1 つの検査が失敗しても残りを実行し、最後に失敗を返す。
+"""
+depends = ["openapi-types"]
+run = """
+#!/usr/bin/env bash
+status=0
+pnpm --dir web exec astro check --minimumFailingSeverity hint || status=1
+pnpm --dir web exec biome check --error-on-warnings . || status=1
+exit "$status"
+"""
+
+[tasks.format-web]
+description = "web UI のコードの import を並べ替え、整形する (ファイルを書き換える)"
+depends = ["install-web"]
+run = "pnpm --dir web exec biome check --write --linter-enabled=false ."
+
 [tasks.pre-commit]
 description = """
 commit 時の hook を、git で追跡している全ファイルに実行する。
@@ -83,7 +145,7 @@ run = "SKIP=no-commit-to-branch prek run --all-files"
 
 [tasks.build-image]
 description = "Docker イメージ `popin-aladdin-api:latest` を build する"
-run = "docker build -t popin-aladdin-api:latest api"
+run = "docker build -f api/Dockerfile -t popin-aladdin-api:latest ."
 
 [tasks.run-image]
 description = """
@@ -98,7 +160,7 @@ run = "docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileg
 
 [tasks.check-image]
 description = """
-Docker イメージを build し、起動して `/api/health` が応答するかを確かめる (CI の `image` job と同じ)。
+Docker イメージを build し、起動して `/api/health` と web UI が応答するかを確かめる (CI の `image` job と同じ)。
 
 デバイスには接続しない。root filesystem を read-only にし、capability をすべて外した状態で確かめる。
 """
@@ -107,17 +169,56 @@ depends = ["build-image"]
 run = """
 container=$(docker create --read-only --cap-drop ALL --security-opt no-new-privileges \\
   -p 127.0.0.1::8000 -e POPIN_ALADDIN_HOST=127.0.0.1 popin-aladdin-api:latest)
+body=$(mktemp)
 # 失敗したときは (起動直後に終了して docker port が失敗した場合も) container のログを出してから片付ける
-trap 'rc=$?; [ "$rc" -eq 0 ] || docker logs "$container"; docker rm -f "$container" >/dev/null; exit "$rc"' EXIT
+trap 'rc=$?; [ "$rc" -eq 0 ] || docker logs "$container"; docker rm -f "$container" >/dev/null; rm -f "$body"; exit "$rc"' EXIT
 trap 'exit 130' INT TERM
 docker start "$container" >/dev/null
-url="http://$(docker port "$container" 8000/tcp)/api/health"
+base="http://$(docker port "$container" 8000/tcp)"
 # -f は 3xx を成功とみなすので使わず、curl の成否と status code が 200 であることの両方を見る
-if ! status=$(curl -sS -o /dev/null -w '%{http_code}' --noproxy 127.0.0.1 --max-time 5 --retry 10 --retry-all-errors --retry-delay 1 "$url") \\
+if ! status=$(curl -sS -o /dev/null -w '%{http_code}' --noproxy 127.0.0.1 --max-time 5 --retry 10 --retry-all-errors --retry-delay 1 "$base/api/health") \\
   || [ "$status" != 200 ]; then
   echo "GET /api/health failed (status: $status)" >&2
   exit 1
 fi
+# web UI: / が /static/ へ redirect し、各ページの HTML と、それが読む JavaScript・CSS と、JavaScript が import するファイルがすべて取れるか
+# (build の base と配信の mount のずれや、イメージに入れ損ねたファイルを検出する)
+redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --noproxy 127.0.0.1 --max-time 5 "$base/")
+if [ "$redirect" != "307 $base/static/" ]; then
+  echo "GET / did not redirect to /static/ ($redirect)" >&2
+  exit 1
+fi
+for page in /static/ /static/device/; do
+  if ! status=$(curl -sS -o "$body" -w '%{http_code}' --noproxy 127.0.0.1 --max-time 5 "$base$page") \\
+    || [ "$status" != 200 ]; then
+    echo "GET $page failed (status: $status)" >&2
+    exit 1
+  fi
+  assets=$(grep -oE '/static/_astro/[^"]+[.](js|css)' "$body" | sort -u)
+  # 操作のボタンは JavaScript で動くので、JavaScript を読まないページは壊れている
+  if ! printf '%s\n' "$assets" | grep -q '[.]js$'; then
+    echo "web UI page $page loads no JavaScript" >&2
+    exit 1
+  fi
+  checked=" "
+  while [ -n "$assets" ]; do
+    imported=""
+    for asset in $assets; do
+      case "$checked" in *" $asset "*) continue ;; esac
+      checked="$checked$asset "
+      if ! status=$(curl -sS -o "$body" -w '%{http_code}' --noproxy 127.0.0.1 --max-time 5 "$base$asset") \\
+        || [ "$status" != 200 ]; then
+        echo "GET $asset failed (status: $status)" >&2
+        exit 1
+      fi
+      # build した JavaScript は、同じディレクトリのファイルを "./<name>.js" で import する
+      case "$asset" in
+        *.js) imported="$imported $(grep -oE '"[.]/[^"]+[.]js"' "$body" | tr -d '"' | sed 's#^[.]/#/static/_astro/#' | tr '\n' ' ')" ;;
+      esac
+    done
+    assets=$imported
+  done
+done
 """
 
 [tasks.clean]

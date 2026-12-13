@@ -3,11 +3,12 @@
 [![CI](https://github.com/msageha/popin-aladdin-api/actions/workflows/ci.yaml/badge.svg?event=pull_request)](https://github.com/msageha/popin-aladdin-api/actions/workflows/ci.yaml)
 
 天井照明付きプロジェクター popIn Aladdin を、同じ LAN から HTTP で操作する非公式の REST サーバーです。
-クラウドを介さず、デバイスに直接つなぎます。
+クラウドを介さず、デバイスに直接つなぎます。ブラウザで操作する Web UI も配信します。
 
 ```mermaid
 flowchart LR
     client([HTTP client]) -- "HTTP (REST)" --> api[popin-aladdin-api]
+    browser([ブラウザ]) -- "HTTP (Web UI)" --> api
     api -- "UPnP/DLNA (SOAP)<br/>独自の TCP / UDP" --> dev[(popIn Aladdin)]
 ```
 
@@ -17,6 +18,7 @@ flowchart LR
 - シーリングライトの点灯・消灯・明るさ・色温度
 - リモコンのキー入力、文字入力、音声コマンド、アプリの起動
 - デバイス情報の取得、スクリーンショット、電源断、LAN 内のデバイスの発見
+- 上の操作をブラウザから行う Web UI
 
 > [!WARNING]
 > 認証はありません。LAN 内の誰でも操作できる前提で運用してください。
@@ -25,7 +27,7 @@ flowchart LR
 
 [mise](https://mise.jdx.dev/) を使います。
 
-1. clone したリポジトリのルートでツールを入れます。Python と依存は、最初の `mise run dev` で uv が用意します。
+1. clone したリポジトリのルートでツールを入れます。Python と依存は、最初の `mise run dev` で uv が用意します。Web UI の依存は `mise run build-web` が入れます。
 
    ```bash
    mise trust
@@ -42,14 +44,20 @@ flowchart LR
 
 ## 起動
 
+Web UI を build してから、API サーバーを起動します。Web UI を使わないなら `mise run build-web` は要りません。
+
 ```bash
+mise run build-web
 mise run dev
 ```
 
-| URL                                | 内容                                                    |
-| ---------------------------------- | ------------------------------------------------------- |
-| `http://127.0.0.1:8000/api/health` | 応答の `host` で接続先を確かめる (デバイスには触れない) |
-| `http://127.0.0.1:8000/docs`       | Swagger UI。リクエストとレスポンスの形を確かめ、試せる  |
+| URL                                | 内容                                                                         |
+| ---------------------------------- | ---------------------------------------------------------------------------- |
+| `http://127.0.0.1:8000/`           | Web UI (`/static/` へ移る)。リモコンのページと、デバイスの情報・診断のページ |
+| `http://127.0.0.1:8000/api/health` | 応答の `host` で接続先を確かめる (デバイスには触れない)                      |
+| `http://127.0.0.1:8000/docs`       | Swagger UI。リクエストとレスポンスの形を確かめ、試せる                       |
+
+Web UI のコードを変えたら、`mise run build-web` で build し直します。
 
 ### 設定
 
@@ -77,7 +85,7 @@ MediaRenderer のポートはデバイスが起動のたびに 1024〜2047 番�
 mise run run-image
 ```
 
-Docker で動かすときの注意です。`mise run run-image` は表の 1・2 行目を設定済みです。
+Docker のイメージは Web UI を含みます。Docker で動かすときの注意です。`mise run run-image` は表の 1・2 行目を設定済みです。
 
 | 項目                                                           | 理由・方法                                                                                                                                                                                                                |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -188,13 +196,21 @@ curl -X POST http://127.0.0.1:8000/api/deeplink -H 'Content-Type: application/js
 
 Docker イメージ `popin-aladdin-api:latest` を build する
 
+## `build-web`
+
+- Depends: install-web
+
+- **Usage:** `build-web`
+
+web UI を build し、API サーバーが /static/ で配信する api/src/popin_aladdin_api/static/ に置く
+
 ## `check-image`
 
 - Depends: build-image
 
 - **Usage:** `check-image`
 
-Docker イメージを build し、起動して `/api/health` が応答するかを確かめる (CI の `image` job と同じ)。
+Docker イメージを build し、起動して `/api/health` と web UI が応答するかを確かめる (CI の `image` job と同じ)。
 
 デバイスには接続しない。root filesystem を read-only にし、capability をすべて外した状態で確かめる。
 
@@ -210,6 +226,16 @@ Docker イメージを build し、起動して `/api/health` が応答するか
 
 API サーバーを http://127.0.0.1:8000 で起動する (コードを変更すると自動で再起動する)
 
+## `dev-web`
+
+- Depends: install-web
+
+- **Usage:** `dev-web`
+
+web UI の開発サーバーを http://localhost:4321/static/ で起動する (コードを変更すると自動で反映する)。
+
+/api へのリクエストは http://127.0.0.1:8000 (mise run dev で起動した API サーバー) へ転送する。
+
 ## `docs`
 
 - **Usage:** `docs`
@@ -224,6 +250,20 @@ mise.toml か README.md を commit するときは、hook が自動で実行す�
 
 Python のコードの import を並べ替え、整形する (ファイルを書き換える)
 
+## `format-web`
+
+- Depends: install-web
+
+- **Usage:** `format-web`
+
+web UI のコードの import を並べ替え、整形する (ファイルを書き換える)
+
+## `install-web`
+
+- **Usage:** `install-web`
+
+web UI の依存を web/pnpm-lock.yaml どおりに入れる
+
 ## `lint`
 
 - **Usage:** `lint`
@@ -231,6 +271,24 @@ Python のコードの import を並べ替え、整形する (ファイルを書
 Python のコードを、ファイルを書き換えずに検査する (lint・整形・モジュール間の依存・型)。
 
 1 つの検査が失敗しても残りを実行し、最後に失敗を返す。
+
+## `lint-web`
+
+- Depends: openapi-types
+
+- **Usage:** `lint-web`
+
+web UI のコードを、ファイルを書き換えずに検査する (型・lint・整形)。
+
+型は API の OpenAPI から生成し直してから検査するので、API の変更で web UI が壊れたときも失敗する。1 つの検査が失敗しても残りを実行し、最後に失敗を返す。
+
+## `openapi-types`
+
+- Depends: install-web
+
+- **Usage:** `openapi-types`
+
+API の OpenAPI から、web UI の TypeScript の型 (web/src/api/schema.d.ts) を生成する
 
 ## `pre-commit`
 

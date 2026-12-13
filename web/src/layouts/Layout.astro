@@ -1,0 +1,46 @@
+---
+import "@/styles/global.css";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+// ビルドした画面は `/static/` の下で配信される (astro.config.mjs の base)。
+const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
+const pages = [
+  { href: `${base}/`, label: "リモコン" },
+  { href: `${base}/device/`, label: "デバイス" },
+];
+const current = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | popIn Aladdin</title>
+  </head>
+  <body class="min-h-screen bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+    <header class="border-neutral-200 border-b bg-white dark:border-neutral-800 dark:bg-neutral-900">
+      <nav class="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
+        <span class="font-semibold">popIn Aladdin</span>
+        {
+          pages.map(({ href, label }) => (
+            <a
+              href={href}
+              aria-current={current === href ? "page" : undefined}
+              class="py-2 text-sm text-neutral-600 hover:text-neutral-900 aria-[current=page]:font-semibold aria-[current=page]:text-neutral-900 dark:text-neutral-400 dark:aria-[current=page]:text-neutral-100 dark:hover:text-neutral-100"
+            >
+              {label}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+    <main class="mx-auto max-w-5xl p-4">
+      <slot />
+    </main>
+  </body>
+</html>

@@ -58,6 +58,8 @@ repos:
         language: system
         entry: mise exec -- hadolint
         types: [dockerfile]
+        # Dockerfile の隣に置く ignore ファイル (Dockerfile.dockerignore) も、名前から dockerfile と判定される
+        exclude: \.dockerignore$
       - id: typos
         name: Check spelling with typos
         language: system
@@ -106,6 +108,15 @@ repos:
         pass_filenames: false
         include_deleted: true
         stages: [pre-push]
+      # web UI の型は API の OpenAPI から生成するので、API のコード (api/src/) の変更でも実行する。
+      - id: lint-web
+        name: Type-check, lint and check formatting of the web UI with mise run lint-web
+        language: system
+        entry: mise run lint-web
+        files: ^(web/|api/src/|api/pyproject\.toml$|api/uv\.lock$|api/\.python-version$|mise\.toml$|mise\.lock$)
+        pass_filenames: false
+        include_deleted: true
+        stages: [pre-commit]
       # staged 差分だけを対象にした secret スキャン。CI の gitleaks job (全履歴) は commit 後の検知なので、
       # commit 前に止める役割はこの hook が担う
       - id: gitleaks

@@ -1,0 +1,104 @@
+/**
+ * `schema.d.ts` は、`mise run openapi-types` が API の OpenAPI から生成する。
+ */
+import createClient from "openapi-fetch";
+
+import type { components, paths } from "./schema";
+
+export type Schemas = components["schemas"];
+
+// API はデバイスへの操作を 1 つずつ処理するので、前の操作を待つ時間も含めて待つ。発見 (/api/discover) は最長 15 秒待つ。
+const TIMEOUT_MS = 30_000;
+
+export const api = createClient<paths>({
+  baseUrl: "/",
+  // 呼び出し側の中止と時間切れの両方で打ち切る。AbortSignal.any は Safari 17.4 より前に無いので、手で合成する。
+  // openapi-fetch は fetch の解決後に本文を読むので、タイマーは解除しない (読み終えた後の中止は何もしない)。
+  fetch: (request) => {
+    const controller = new AbortController();
+    request.signal.addEventListener("abort", () => controller.abort(request.signal.reason), {
+      once: true,
+    });
+    setTimeout(
+      () => controller.abort(new DOMException("API request timed out", "TimeoutError")),
+      TIMEOUT_MS,
+    );
+    return fetch(new Request(request, { signal: controller.signal }));
+  },
+});
+
+const HTTP_UNPROCESSABLE_CONTENT = 422;
+const HTTP_BAD_GATEWAY = 502;
+const HTTP_GATEWAY_TIMEOUT = 504;
+
+export class ApiError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "ApiError";
+  }
+}
+
+interface ValidationIssue {
+  loc: (string | number)[];
+  msg: string;
+}
+
+function isValidationIssue(value: unknown): value is ValidationIssue {
+  return typeof value === "object" && value !== null && "loc" in value && "msg" in value;
+}
+
+/** API の失敗は `{"detail": <文字列>}`、入力の検証の失敗 (422) は `{"detail": [{loc, msg, ...}]}` で返る。 */
+function detailOf(error: unknown): string | null {
+  if (typeof error !== "object" || error === null || !("detail" in error)) {
+    return null;
+  }
+  const { detail } = error;
+  if (typeof detail === "string") {
+    return detail;
+  }
+  if (Array.isArray(detail)) {
+    return detail
+      .filter(isValidationIssue)
+      .map(({ loc, msg }) => `${loc.filter((part) => part !== "body").join(".")}: ${msg}`)
+      .join(" / ");
+  }
+  return null;
+}
+
+function messageOf(status: number, error: unknown): string {
+  const detail = detailOf(error) ?? `HTTP ${status}`;
+  switch (status) {
+    case HTTP_UNPROCESSABLE_CONTENT:
+      return `入力の値を確かめてください (${detail})`;
+    case HTTP_BAD_GATEWAY:
+      return `デバイスが操作を受け付けませんでした (${detail})`;
+    case HTTP_GATEWAY_TIMEOUT:
+      return `デバイスが応答しません。電源とネットワークを確かめてください (${detail})`;
+    default:
+      return detail;
+  }
+}
+
+/** openapi-fetch の結果から値を取り出す。失敗は画面に出せる文言の `ApiError` にする。 */
+export async function unwrap<T>(
+  call: Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<T> {
+  let result: Awaited<typeof call>;
+  try {
+    result = await call;
+  } catch (cause) {
+    const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
+    throw new ApiError(
+      timedOut
+        ? // 打ち切ったのはブラウザの待機だけで、API はその後に操作を実行しうる。
+          "API サーバーが時間内に応答しませんでした。操作が実行されたかは分からないので、状態を確かめてから操作し直してください"
+        : "API サーバーに接続できません。サーバーが起動しているか確かめてください",
+      { cause },
+    );
+  }
+  const { data, error, response } = result;
+  if (!response.ok || data === undefined) {
+    throw new ApiError(messageOf(response.status, error));
+  }
+  return data;
+}

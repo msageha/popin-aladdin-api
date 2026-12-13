@@ -1,14 +1,17 @@
-"""FastAPI アプリ。デバイスクライアントの生成 / 破棄と、device 層の例外から HTTP status への変換を行う。"""
+"""FastAPI アプリ。デバイスクライアントの生成 / 破棄、device 層の例外から HTTP status への変換、web UI の配信を行う。"""
 
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from importlib.metadata import version
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
 
 from popin_aladdin_api.api import router
 from popin_aladdin_api.device.errors import AladdinConnectionError, AladdinError
@@ -50,6 +53,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(router)
+# `mise run build-web` (Docker では api/Dockerfile) が `web/` を build して置く。
+app.mount(
+    "/static",
+    StaticFiles(directory=Path(__file__).parent / "static", html=True),
+    name="web",
+)
+
+
+@app.middleware("http")
+# starlette は middleware を dispatch(request, call_next) と位置引数で呼ぶ
+async def deny_framing(  # noqa: PLR0917
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
+    # 認証の無い操作画面を別の origin のページに iframe で埋め込ませ、ボタンを押させる攻撃 (clickjacking) を防ぐ。
+    # web UI の CSP は HTML の meta で出すが、meta では frame-ancestors を指定できないので、応答のヘッダーで付ける。
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+    return response
 
 
 @app.exception_handler(RequestValidationError)
@@ -81,5 +102,5 @@ async def device_error(_: Request, exc: AladdinError) -> JSONResponse:
 
 
 @app.get("/", include_in_schema=False)
-async def root() -> dict[str, str]:
-    return {"name": "popin-aladdin-api", "docs": "/docs"}
+async def root() -> RedirectResponse:
+    return RedirectResponse("/static/")

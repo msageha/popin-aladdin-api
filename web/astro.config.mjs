@@ -1,0 +1,33 @@
+// @ts-check
+import react from "@astrojs/react";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "astro/config";
+
+export default defineConfig({
+  // ビルドした静的ファイルは、API と同じ origin の `/static/` の下で配信される (`api/src/popin_aladdin_api/main.py` の mount)。
+  base: "/static",
+  // Astro がビルド時に、インラインの script と style の hash を計算して、各ページの <meta http-equiv> に出す。
+  security: {
+    csp: {
+      directives: [
+        "default-src 'self'",
+        // スクリーンショットは、デバイスが LAN に配信する画像を直接表示する。デバイスの origin は実行時の設定で決まるので、scheme で許す。
+        "img-src 'self' http: https:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ],
+      scriptDirective: { resources: ["'self'"] },
+    },
+  },
+  // astro dev が返す HTML にも、API サーバー (main.py) と同じく操作画面を別の origin のページに埋め込ませないヘッダーを付ける。
+  server: { headers: { "Content-Security-Policy": "frame-ancestors 'none'" } },
+  integrations: [react()],
+  vite: {
+    plugins: [tailwindcss()],
+    server: {
+      // astro dev だけ API と origin が分かれるので proxy を使う。
+      proxy: { "/api": "http://127.0.0.1:8000" },
+    },
+  },
+});

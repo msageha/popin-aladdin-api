@@ -1,6 +1,7 @@
 {
   "excludes": [
     "mise.lock",
+    "pnpm-lock.yaml",
     "uv.lock"
   ],
   "plugins": [
