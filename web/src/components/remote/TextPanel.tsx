@@ -2,8 +2,9 @@ import { Keyboard, Mic, Send } from "lucide-react";
 import { useState } from "react";
 
 import { api, unwrap } from "@/api/client";
-import { Button, INPUT_CLASS, Panel } from "@/components/ui";
+import { Button, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
+import { INPUT_CLASS } from "@/lib/styles";
 
 /** 選択中の入力欄へ文字を送るか、音声コマンドとして送る。 */
 export function TextPanel() {
@@ -32,7 +33,7 @@ export function TextPanel() {
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          void send("/api/keyboard", "文字を送りました", "送る");
+          send("/api/keyboard", "文字を送りました", "送る");
         }}
       >
         {/* 貼り付けた改行もそのまま送れるよう、1 行の input ではなく textarea にする。 */}

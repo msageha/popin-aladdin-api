@@ -16,12 +16,12 @@ from urllib.parse import urljoin
 
 import httpx
 
-from popin_aladdin_api.device.errors import (
+from aladdin.errors import (
     AladdinConnectionError,
     AladdinError,
     AladdinNotConnectedError,
 )
-from popin_aladdin_api.device.models import (
+from aladdin.models import (
     DeviceDescription,
     DeviceInfo,
     MediaInfo,
@@ -32,7 +32,7 @@ from popin_aladdin_api.device.models import (
     TransportInfo,
     VolumeAdjustment,
 )
-from popin_aladdin_api.device.upnp import (
+from aladdin.upnp import (
     SoapValue,
     build_didl_metadata,
     build_envelope,

@@ -2,15 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query
 
-from popin_aladdin_api.api.deps import RemoteDep, device_lock
-from popin_aladdin_api.api.schemas import (
-    DeeplinkRequest,
-    KeyRequest,
-    LightRequest,
-    PowerOffRequest,
-    TextRequest,
-)
-from popin_aladdin_api.device.models import (
+from aladdin.models import (
     DiscoveredDevice,
     LightButton,
     ProjectorKey,
@@ -19,10 +11,18 @@ from popin_aladdin_api.device.models import (
     RemoteDeviceInfo,
     RemoteVersion,
 )
-from popin_aladdin_api.device.remote import (
+from aladdin.remote import (
     DPAD_KEY_CODES,
     FOCUS_KEY_CODES,
     HARDWARE_KEY_CODES,
+)
+from api.deps import RemoteDep, device_lock
+from api.schemas import (
+    DeeplinkRequest,
+    KeyRequest,
+    LightRequest,
+    PowerOffRequest,
+    TextRequest,
 )
 
 router = APIRouter(tags=["remote"])

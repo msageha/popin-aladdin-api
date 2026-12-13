@@ -5,51 +5,12 @@ import createClient from "openapi-fetch";
 
 import type { components, paths } from "./schema";
 
-export type Schemas = components["schemas"];
-
 // API はデバイスへの操作を 1 つずつ処理するので、前の操作を待つ時間も含めて待つ。発見 (/api/discover) は最長 15 秒待つ。
 const TIMEOUT_MS = 30_000;
-
-export const api = createClient<paths>({
-  baseUrl: "/",
-  // 呼び出し側の中止と時間切れの両方で打ち切る。AbortSignal.any は Safari 17.4 より前に無いので、手で合成する。
-  // openapi-fetch は fetch の解決後に本文を読むので、タイマーは解除しない (読み終えた後の中止は何もしない)。
-  fetch: (request) => {
-    const controller = new AbortController();
-    request.signal.addEventListener("abort", () => controller.abort(request.signal.reason), {
-      once: true,
-    });
-    setTimeout(
-      () => controller.abort(new DOMException("API request timed out", "TimeoutError")),
-      TIMEOUT_MS,
-    );
-    return fetch(new Request(request, { signal: controller.signal }));
-  },
-});
 
 const HTTP_UNPROCESSABLE_CONTENT = 422;
 const HTTP_BAD_GATEWAY = 502;
 const HTTP_GATEWAY_TIMEOUT = 504;
-
-/**
- * 画面に出せる文言の、API の呼び出しの失敗。`status` は API が応答したときの HTTP status で、時間切れ・通信の失敗・
- * API 以外からの応答では無い。
- * 応答が無いときは、接続できなかったのか、送った後に途切れたのか (API が実行したのか) を区別できない。
- */
-export class ApiError extends Error {
-  readonly status: number | undefined;
-
-  constructor(message: string, { status, cause }: { status?: number; cause?: unknown } = {}) {
-    super(message, { cause });
-    this.name = "ApiError";
-    this.status = status;
-  }
-
-  /** API とデバイスの間で失敗した。デバイスが操作を受け付けたかどうかは分からない。 */
-  get fromDevice(): boolean {
-    return this.status === HTTP_BAD_GATEWAY || this.status === HTTP_GATEWAY_TIMEOUT;
-  }
-}
 
 interface ValidationIssue {
   loc: (string | number)[];
@@ -89,6 +50,45 @@ function messageOf(status: number, detail: string): string {
       return `デバイスが応答しません。電源とネットワークを確かめてください (${detail})`;
     default:
       return detail;
+  }
+}
+
+export type Schemas = components["schemas"];
+
+export const api = createClient<paths>({
+  baseUrl: "/",
+  // 呼び出し側の中止と時間切れの両方で打ち切る。AbortSignal.any は Safari 17.4 より前に無いので、手で合成する。
+  // openapi-fetch は fetch の解決後に本文を読むので、タイマーは解除しない (読み終えた後の中止は何もしない)。
+  fetch: (request) => {
+    const controller = new AbortController();
+    request.signal.addEventListener("abort", () => controller.abort(request.signal.reason), {
+      once: true,
+    });
+    setTimeout(
+      () => controller.abort(new DOMException("API request timed out", "TimeoutError")),
+      TIMEOUT_MS,
+    );
+    return fetch(new Request(request, { signal: controller.signal }));
+  },
+});
+
+/**
+ * 画面に出せる文言の、API の呼び出しの失敗。`status` は API が応答したときの HTTP status で、時間切れ・通信の失敗・
+ * API 以外からの応答では無い。
+ * 応答が無いときは、接続できなかったのか、送った後に途切れたのか (API が実行したのか) を区別できない。
+ */
+export class ApiError extends Error {
+  readonly status: number | undefined;
+
+  constructor(message: string, { status, cause }: { status?: number; cause?: unknown } = {}) {
+    super(message, { cause });
+    this.name = "ApiError";
+    this.status = status;
+  }
+
+  /** API とデバイスの間で失敗した。デバイスが操作を受け付けたかどうかは分からない。 */
+  get fromDevice(): boolean {
+    return this.status === HTTP_BAD_GATEWAY || this.status === HTTP_GATEWAY_TIMEOUT;
   }
 }
 

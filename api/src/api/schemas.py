@@ -15,9 +15,9 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from popin_aladdin_api.device.models import LightButton, PlayMode, ProjectorKey
-from popin_aladdin_api.device.renderer import MAX_VOLUME
-from popin_aladdin_api.device.upnp import SoapValue
+from aladdin.models import LightButton, PlayMode, ProjectorKey
+from aladdin.renderer import MAX_VOLUME
+from aladdin.upnp import SoapValue
 
 # SOAP の action / 引数名はそのまま XML 要素名になるので、XML の名前として妥当な文字列に限る。
 type XmlName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_.-]*$")]

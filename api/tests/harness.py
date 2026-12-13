@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, NamedTuple, Self, override
+from typing import Any, NamedTuple, Self, cast, override
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
@@ -239,7 +239,7 @@ class _DestinationUDPServer(socketserver.UDPServer):
 def _free_udp_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         probe.bind(("0.0.0.0", 0))  # noqa: S104 - API サーバーが bind するのと同じ全 interface で空きを探す
-        return probe.getsockname()[1]
+        return int(probe.getsockname()[1])
 
 
 class FakeAladdin:
@@ -713,7 +713,7 @@ class FakeAladdin:
                         device._lock.notify_all()
                     return
                 try:
-                    command: JsonValue = json.loads(data)
+                    command = cast("JsonValue", json.loads(data))
                 except ValueError:
                     device._reject("command", data=data)
                     return
@@ -802,7 +802,9 @@ API_COMMAND = [
     sys.executable,
     "-m",
     "uvicorn",
-    "popin_aladdin_api.main:app",
+    "main:app",
+    "--app-dir",
+    "src",
     "--host",
     "127.0.0.1",
     "--port",
@@ -826,7 +828,7 @@ def _isolated_env(settings: Mapping[str, str]) -> dict[str, str]:
 @contextmanager
 def run_api(settings: Mapping[str, str], *, log_path: Path) -> Generator[httpx.Client]:
     """
-    `uvicorn popin_aladdin_api.main:app` を subprocess として起動する。
+    `uvicorn main:app` を subprocess として起動する。
 
     settings は API サーバーの環境変数で、通常は `FakeAladdin.api_env` の値。
     """
@@ -891,7 +893,7 @@ def _wait_until_started(process: subprocess.Popen[bytes], *, log_path: Path) -> 
     while time.monotonic() < deadline:
         output = log_path.read_text(encoding="utf-8")
         if match := _STARTED_RE.search(output):
-            return match.group(1)
+            return str(match.group(1))
         if process.poll() is not None:
             raise RuntimeError(f"API server exited during startup:\n{output}")
         time.sleep(0.01)

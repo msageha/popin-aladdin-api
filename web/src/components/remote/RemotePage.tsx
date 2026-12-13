@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "@/api/client";
 import { CapturePanel } from "@/components/remote/CapturePanel";
@@ -19,6 +19,7 @@ import { useQuery } from "@/hooks/useQuery";
  * めったに使わない操作は「そのほかの操作」として下にまとめる。
  */
 export function RemotePage() {
+  const moreActionsId = useId();
   // React が動き出すまでは操作させない (その間にフォームを送ると、ページが読み直されて入力が消える)。
   const hydrated = useHydrated();
   const status = useQuery<Schemas["RendererStatus"]>();
@@ -44,7 +45,7 @@ export function RemotePage() {
   }, [run]);
 
   useEffect(() => {
-    void reloadStatus();
+    reloadStatus();
   }, [reloadStatus]);
 
   return (
@@ -62,9 +63,9 @@ export function RemotePage() {
         />
         <TextPanel />
       </div>
-      <section aria-labelledby="more-actions" className="flex flex-col gap-4">
+      <section aria-labelledby={moreActionsId} className="flex flex-col gap-4">
         <div>
-          <h2 id="more-actions" className="font-bold text-xl">
+          <h2 id={moreActionsId} className="font-bold text-xl">
             そのほかの操作
           </h2>
           <p className="text-neutral-600 dark:text-neutral-400">ふだんはあまり使わない操作です。</p>

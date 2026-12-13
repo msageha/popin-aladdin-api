@@ -2,9 +2,10 @@ import { Film } from "lucide-react";
 import { useState } from "react";
 
 import { ApiError, api, unwrap } from "@/api/client";
-import { Button, Disclosure, Field, INPUT_CLASS, Panel } from "@/components/ui";
+import { Button, Disclosure, Field, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf, isKeyOf } from "@/lib/records";
+import { INPUT_CLASS } from "@/lib/styles";
 
 const MEDIA_CLASS_LABEL = {
   "object.item.videoItem": "動画",
@@ -22,6 +23,10 @@ export function CastPanel({ onChanged }: { onChanged: () => void }) {
   const [metadata, setMetadata] = useState("");
   const [autoplay, setAutoplay] = useState(true);
 
+  let submitLabel = autoplay ? "再生する" : "読み込む";
+  if (operation.pending) {
+    submitLabel = "送っています…";
+  }
   return (
     <Panel
       title="動画・音楽・画像を再生"
@@ -128,7 +133,7 @@ export function CastPanel({ onChanged }: { onChanged: () => void }) {
           </Field>
         </Disclosure>
         <Button type="submit" variant="primary" disabled={operation.pending}>
-          {operation.pending ? "送っています…" : autoplay ? "再生する" : "読み込む"}
+          {submitLabel}
         </Button>
       </form>
     </Panel>

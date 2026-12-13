@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from popin_aladdin_api.settings import settings
+from settings import settings
 
 router = APIRouter(tags=["system"])
 

@@ -1,6 +1,44 @@
 import { ChevronDown, CircleCheck, CircleExclamationPoint, type LucideIcon } from "lucide-react";
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef } from "react";
 
+/** 見出しを h3 にする、パネルの中に入れ子にしたパネルの level。 */
+const SUBSECTION_LEVEL = 3;
+
+const VARIANT_CLASS = {
+  default:
+    "bg-neutral-100 text-neutral-900 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700",
+  // 背景の上に浮いて見えるボタン (リモコンの十字キーなど)。
+  raised:
+    "bg-white text-neutral-900 shadow ring-1 ring-neutral-200 hover:bg-neutral-50 dark:bg-neutral-700 dark:text-neutral-100 dark:ring-neutral-600 dark:hover:bg-neutral-600",
+  primary: "bg-blue-600 text-white hover:bg-blue-700",
+  danger: "bg-red-600 text-white hover:bg-red-700",
+  // めったに使わない取り消せない操作は、目立たせすぎない。
+  "danger-outline":
+    "bg-transparent text-red-700 ring-1 ring-red-300 hover:bg-red-50 dark:text-red-300 dark:ring-red-800 dark:hover:bg-red-950",
+} as const;
+
+// 形と大きさ。呼び出し側の className で余白や大きさを上書きすると、Tailwind では同じプロパティのどちらが効くかが
+// class の順で決まらないので、ここで選ばせる。circle は大きさ (size-*) を className で渡す。
+const SHAPE_CLASS = {
+  default: "min-h-12 gap-2 rounded-xl px-4 whitespace-nowrap",
+  // 決まった幅の列に並べるボタン。アイコンを上・文字を下に積み、文字に幅を全部使わせる。
+  // 文字を大きくしたときは、はみ出さずにボタンの中で (文節の区切りで) 折り返す。
+  compact: "min-h-16 flex-col gap-1 rounded-xl px-1 py-2 text-center leading-tight",
+  // いちばん大事な操作 (ライトの点灯・消灯など)。
+  large: "min-h-16 gap-2 rounded-2xl px-4 text-lg whitespace-nowrap",
+  circle: "rounded-full",
+} as const;
+
+function formatValue(value: unknown): string {
+  if (value === null || value === undefined) {
+    return "—";
+  }
+  if (typeof value === "object") {
+    return JSON.stringify(value, null, 2);
+  }
+  return String(value);
+}
+
 /**
  * 1 つの機能をまとめたカード。失敗 (`error`) は本文の下に、成功の短い知らせ (`notice`) は見出しの下の行に出す。
  */
@@ -24,7 +62,7 @@ export function Panel({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const Heading = level === 3 ? "h3" : "h2";
+  const Heading = level === SUBSECTION_LEVEL ? "h3" : "h2";
   return (
     <section className="flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-sm sm:p-5 ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800">
       <header className="flex flex-col gap-1">
@@ -65,31 +103,6 @@ export function Panel({
   );
 }
 
-const VARIANT_CLASS = {
-  default:
-    "bg-neutral-100 text-neutral-900 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700",
-  // 背景の上に浮いて見えるボタン (リモコンの十字キーなど)。
-  raised:
-    "bg-white text-neutral-900 shadow ring-1 ring-neutral-200 hover:bg-neutral-50 dark:bg-neutral-700 dark:text-neutral-100 dark:ring-neutral-600 dark:hover:bg-neutral-600",
-  primary: "bg-blue-600 text-white hover:bg-blue-700",
-  danger: "bg-red-600 text-white hover:bg-red-700",
-  // めったに使わない取り消せない操作は、目立たせすぎない。
-  "danger-outline":
-    "bg-transparent text-red-700 ring-1 ring-red-300 hover:bg-red-50 dark:text-red-300 dark:ring-red-800 dark:hover:bg-red-950",
-} as const;
-
-// 形と大きさ。呼び出し側の className で余白や大きさを上書きすると、Tailwind では同じプロパティのどちらが効くかが
-// class の順で決まらないので、ここで選ばせる。circle は大きさ (size-*) を className で渡す。
-const SHAPE_CLASS = {
-  default: "min-h-12 gap-2 rounded-xl px-4 whitespace-nowrap",
-  // 決まった幅の列に並べるボタン。アイコンを上・文字を下に積み、文字に幅を全部使わせる。
-  // 文字を大きくしたときは、はみ出さずにボタンの中で (文節の区切りで) 折り返す。
-  compact: "min-h-16 flex-col gap-1 rounded-xl px-1 py-2 text-center leading-tight",
-  // いちばん大事な操作 (ライトの点灯・消灯など)。
-  large: "min-h-16 gap-2 rounded-2xl px-4 text-lg whitespace-nowrap",
-  circle: "rounded-full",
-} as const;
-
 export function Button({
   variant = "default",
   shape = "default",
@@ -114,9 +127,6 @@ export function Button({
     </button>
   );
 }
-
-export const INPUT_CLASS =
-  "min-h-12 w-full rounded-xl border border-neutral-500 bg-white px-3 py-2 text-base placeholder:text-neutral-500 dark:bg-neutral-800 dark:placeholder:text-neutral-400";
 
 /** 入力欄と、その上に置く見出し (と省略できるかどうか)。 */
 export function Field({
@@ -144,16 +154,6 @@ export function Field({
       {children}
     </label>
   );
-}
-
-function formatValue(value: unknown): string {
-  if (value === null || value === undefined) {
-    return "—";
-  }
-  if (typeof value === "object") {
-    return JSON.stringify(value, null, 2);
-  }
-  return String(value);
 }
 
 /** API が返したオブジェクトの項目を、名前と値の表で見せる。入れ子の値は JSON で見せる。 */

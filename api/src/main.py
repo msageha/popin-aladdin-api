@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from importlib.metadata import version
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -13,11 +12,11 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import RequestResponseEndpoint
 
-from popin_aladdin_api.api import router
-from popin_aladdin_api.device.errors import AladdinConnectionError, AladdinError
-from popin_aladdin_api.device.remote import RemoteClient
-from popin_aladdin_api.device.renderer import RendererClient
-from popin_aladdin_api.settings import settings
+from aladdin.errors import AladdinConnectionError, AladdinError
+from aladdin.remote import RemoteClient
+from aladdin.renderer import RendererClient
+from api import router
+from settings import settings
 
 
 @asynccontextmanager
@@ -44,7 +43,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 app = FastAPI(
     title="popIn Aladdin API",
-    version=version("popin-aladdin-api"),
+    version="0.1.0",
     description=(
         "popIn Aladdin をローカル LAN から監視 / 操作する API。"
         "UPnP/DLNA MediaRenderer (再生・音量・キャスト) と"
@@ -56,7 +55,7 @@ app.include_router(router)
 # `mise run build-web` (Docker では Dockerfile) が `web/` を build して置く。
 app.mount(
     "/static",
-    StaticFiles(directory=Path(__file__).parent / "static", html=True),
+    StaticFiles(directory=Path(__file__).parent / "api" / "static", html=True),
     name="web",
 )
 

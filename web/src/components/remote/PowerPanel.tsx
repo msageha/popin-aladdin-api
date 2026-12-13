@@ -34,7 +34,7 @@ export function PowerPanel() {
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          void operation.send(
+          operation.send(
             () => unwrap(api.POST("/api/power/off", { body: { confirm: true } })),
             // 電源断はデバイスの応答を待たずに送るので、送ったことだけを伝える。
             "電源を切る指示を送りました",

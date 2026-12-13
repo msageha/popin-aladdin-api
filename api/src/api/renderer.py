@@ -2,8 +2,17 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
-from popin_aladdin_api.api.deps import RendererDep, device_lock
-from popin_aladdin_api.api.schemas import (
+from aladdin.models import (
+    DeviceInfo,
+    MediaInfo,
+    PositionInfo,
+    ProtocolInfo,
+    RendererStatus,
+    TransportInfo,
+    VolumeAdjustment,
+)
+from api.deps import RendererDep, device_lock
+from api.schemas import (
     CastRequest,
     Mute,
     PlayModeRequest,
@@ -12,15 +21,6 @@ from popin_aladdin_api.api.schemas import (
     SoapRequest,
     Volume,
     VolumeAdjustRequest,
-)
-from popin_aladdin_api.device.models import (
-    DeviceInfo,
-    MediaInfo,
-    PositionInfo,
-    ProtocolInfo,
-    RendererStatus,
-    TransportInfo,
-    VolumeAdjustment,
 )
 
 router = APIRouter(dependencies=[device_lock])

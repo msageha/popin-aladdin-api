@@ -27,7 +27,7 @@ flowchart LR
 
 [mise](https://mise.jdx.dev/) を使います。
 
-1. clone したリポジトリのルートでツールを入れます。Python と依存は、最初の `mise run dev` で uv が用意します。Web UI の依存は `mise run build-web` が入れます。
+1. clone したリポジトリのルートでツールを入れます。`mise install` は、ツールに続けて Python の依存 (`api/.venv`) と Web UI の依存 (`web/node_modules`) を入れ、git hooks を登録します。
 
    ```bash
    mise trust
@@ -196,15 +196,13 @@ curl -X POST http://127.0.0.1:8000/api/deeplink -H 'Content-Type: application/js
 
 - **Usage:** `build-image`
 
-Docker イメージ `popin-aladdin-api:latest` を build する
+Docker イメージ popin-aladdin-api:latest を build する
 
 ## `build-web`
 
-- Depends: install-web
-
 - **Usage:** `build-web`
 
-web UI を build し、API サーバーが /static/ で配信する api/src/popin_aladdin_api/static/ に置く
+web UI をビルドし、API が /static/ で配信する api/src/api/static に置く
 
 ## `check-image`
 
@@ -212,67 +210,49 @@ web UI を build し、API サーバーが /static/ で配信する api/src/popi
 
 - **Usage:** `check-image`
 
-Docker イメージを build し、起動して `/api/health` と web UI が応答するかを確かめる (CI の `image` job と同じ)。
-
-デバイスには接続しない。root filesystem を read-only にし、capability をすべて外した状態で確かめる。
+Docker イメージを build し、read-only・capability なしで起動して /api/health と web UI が応答するかを確かめる (CI の image job と同じ)。デバイスには接続しない
 
 ## `clean`
 
 - **Usage:** `clean`
 
-検査とテストが作るキャッシュを削除する
+キャッシュと coverage の生成物を削除する
 
 ## `dev`
 
 - **Usage:** `dev`
 
-API サーバーを http://127.0.0.1:8000 で起動する (コードを変更すると自動で再起動する)
+API の開発サーバーを http://127.0.0.1:8000 で起動する。ソースを変えると自動で再起動する
 
 ## `dev-web`
 
-- Depends: install-web
-
 - **Usage:** `dev-web`
 
-web UI の開発サーバーを http://localhost:4321/static/ で起動する (コードを変更すると自動で反映する)。
-
-/api へのリクエストは http://127.0.0.1:8000 (mise run dev で起動した API サーバー) へ転送する。
+web UI の開発サーバーを http://127.0.0.1:4321/static/ で起動する。/api への要求は mise run dev のサーバーへ送る
 
 ## `docs`
 
 - **Usage:** `docs`
 
-README.md のタスク一覧を、mise.toml のタスクの定義から生成し直す。
-
-mise.toml か README.md を commit するときは、hook が自動で実行する。
+README.md のタスク一覧を、mise.toml のタスクの定義から生成し直す。mise.toml か README.md を commit するときは hook が自動で実行する
 
 ## `format`
 
 - **Usage:** `format`
 
-Python のコードの import を並べ替え、整形する (ファイルを書き換える)
+API の Python のファイルを整形し、import を並べ替える
 
 ## `format-web`
 
-- Depends: install-web
-
 - **Usage:** `format-web`
 
-web UI のコードの import を並べ替え、整形する (ファイルを書き換える)
-
-## `install-web`
-
-- **Usage:** `install-web`
-
-web UI の依存を web/pnpm-lock.yaml どおりに入れる
+web UI のファイルを整形し、import と CSS のプロパティを並べ替える
 
 ## `lint`
 
 - **Usage:** `lint`
 
-Python のコードを、ファイルを書き換えずに検査する (lint・整形・モジュール間の依存・型)。
-
-1 つの検査が失敗しても残りを実行し、最後に失敗を返す。
+API の Python の lint と整形 (ruff)、モジュール間の依存の向き (import-linter)、型 (ty) を検査する
 
 ## `lint-web`
 
@@ -280,25 +260,19 @@ Python のコードを、ファイルを書き換えずに検査する (lint・�
 
 - **Usage:** `lint-web`
 
-web UI のコードを、ファイルを書き換えずに検査する (型・lint・整形)。
-
-型は API の OpenAPI から生成し直してから検査するので、API の変更で web UI が壊れたときも失敗する。1 つの検査が失敗しても残りを実行し、最後に失敗を返す。
+web UI の型 (astro check)、lint と整形 (biome) を検査する
 
 ## `openapi-types`
 
-- Depends: install-web
-
 - **Usage:** `openapi-types`
 
-API の OpenAPI から、web UI の TypeScript の型 (web/src/api/schema.d.ts) を生成する
+API の OpenAPI から、web UI の TypeScript の型 (web/src/api/schema.d.ts) を生成する。lint-web が先に実行する
 
 ## `pre-commit`
 
 - **Usage:** `pre-commit`
 
-commit 時の hook を、git で追跡している全ファイルに実行する。
-
-整形の hook はファイルを書き換える。main への commit を止める hook は実行しない。
+commit 時の hook を、no-commit-to-branch を除いて git が追跡する全ファイルに実行する (CI の prek job の Run prek step と同じ検査)。整形する hook はファイルを書き換える
 
 ## `run-image`
 
@@ -306,17 +280,18 @@ commit 時の hook を、git で追跡している全ファイルに実行する
 
 - **Usage:** `run-image`
 
-Docker イメージ `popin-aladdin-api:latest` を build して起動する。
-
-設定されている環境変数をコンテナに渡し、root filesystem を read-only にして capability をすべて外した状態で起動する。
-API はホストのすべてのネットワークインターフェースの 8000/tcp に公開する。デバイスからの UDP の応答を受けるため、`CONTROL_REPLY_UDP_PORT` (既定 16751) も UDP で公開する。
+Docker イメージを build し、root filesystem を read-only にして capability をすべて外した状態で port 8000 で起動する。設定の環境変数をそのまま渡し、デバイスからの UDP の応答を受ける CONTROL_REPLY_UDP_PORT (既定 16751) も UDP で公開する
 
 ## `test`
 
 - **Usage:** `test`
 
-テストを実行し、coverage を表示する。
+API のテストを並列に実行し、coverage を表示する。実機には接続しない
 
-テストは実機に接続せず、テスト用の偽のデバイスを相手に動く。
+## `zizmor`
+
+- **Usage:** `zizmor`
+
+GitHub Actions の workflow と .pre-commit-config.yaml を zizmor で監査する。online audit には ZIZMOR_GITHUB_TOKEN が要る
 <!-- /mise-tasks -->
 <!-- dprint-ignore-end -->

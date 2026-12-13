@@ -14,7 +14,7 @@ export function MaintenancePanel() {
       <div className="flex flex-wrap gap-2">
         <Button
           disabled={operation.pending}
-          onClick={() => void send("/api/remote/ping", "デバイスが応答しました", "接続を確認")}
+          onClick={() => send("/api/remote/ping", "デバイスが応答しました", "接続を確認")}
         >
           接続を確認
         </Button>
@@ -22,7 +22,7 @@ export function MaintenancePanel() {
           disabled={operation.pending}
           // メモリの解放はデバイスの応答を待たずに送るので、送ったことだけを伝える。
           onClick={() =>
-            void send("/api/memory/free", "メモリを解放する指示を送りました", "メモリを解放")
+            send("/api/memory/free", "メモリを解放する指示を送りました", "メモリを解放")
           }
         >
           メモリを解放

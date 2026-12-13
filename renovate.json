@@ -17,65 +17,85 @@
   },
   "minimumReleaseAge": "7 days",
   "platformAutomerge": false,
-  "schedule": ["before 9am on monday"],
+  "schedule": [
+    "before 9am on monday"
+  ],
+  "updateNotScheduled": false,
   "packageRules": [
     {
       "description": "lock file maintenance は api/uv.lock と web/pnpm-lock.yaml だけに行う。mise.toml のツールは exact version なので、mise.lock は版の bump と同じ PR で更新すれば足りる",
-      "matchManagers": ["mise"],
-      "matchUpdateTypes": ["lockFileMaintenance"],
+      "matchManagers": [
+        "mise"
+      ],
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
+      ],
       "enabled": false
     },
     {
-      "description": "Dockerfile のベースイメージ (GHCR・GCR) は docker datasource が公開日時を取得できず、既定 (timestamp-required) では更新が無期限に保留されるので、公開日時が無くても PR を作る",
-      "matchDatasources": ["docker"],
+      "description": "Dockerfile のベースイメージ (GHCR・GCR) は docker datasource が公開日時を取得できず、既定 (timestamp-required) では更新が無期限に保留されるので、公開日時が無くても更新する (7 日の猶予は置けない)",
+      "matchDatasources": [
+        "docker"
+      ],
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "PR の乱立を防ぐため、major 以外の更新を manager を問わず 1 つの PR にまとめる。major は個別の PR で人手でレビューする",
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
+      "description": "PR の乱立を防ぐため、major 以外 (Docker のベースイメージ・node・pnpm を含む) の更新を manager を問わず 1 つの PR にまとめ、Renovate が全 status check の成功を確かめて自動で merge する (GitHub の auto-merge は required status check が無いと CI を待たずに merge するので platformAutomerge: false)。node・pnpm は mise.toml と Dockerfile の両方がこの PR で上がる",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest",
+        "pinDigest"
+      ],
       "groupName": "all non-major dependencies",
-      "groupSlug": "all-minor-patch"
+      "groupSlug": "all-minor-patch",
+      "automerge": true,
+      "automergeType": "pr"
     },
     {
-      "description": "patch/minor は公開から 7 日経過後に、Renovate が全 status check の成功を確かめて自動で merge する (GitHub の auto-merge は required status check が無いと CI を待たずに merge するので platformAutomerge: false)。major は猶予期間だけでは供給網攻撃を防ぎきれないので人手でレビューする",
-      "matchUpdateTypes": ["patch", "minor"],
-      "automerge": true
-    },
-    {
-      "description": "Dockerfile のベースイメージは公開日時が無く 7 日の猶予を置けないので、自動で merge せず人手でレビューする。自動 merge しない更新が集約 PR に入ると group 全体が自動 merge されなくなるので、別の PR に分ける",
-      "matchDatasources": ["docker"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
-      "groupName": "docker base images",
-      "groupSlug": "docker-base-images",
-      "automerge": false
-    },
-    {
-      "description": "node と pnpm は mise.toml (検査と build-web) と Dockerfile (イメージ) で同じ版にするので、1 つの PR で更新する。Docker のベースイメージと同じく公開日時を取れない更新を含むので、人手で merge する",
-      "matchDepNames": ["node", "pnpm"],
-      "groupName": "node and pnpm",
-      "groupSlug": "node-pnpm",
-      "automerge": false
+      "description": "major は猶予期間だけでは供給網攻撃を防ぎきれず、破壊的変更を含むので、個別の PR で人手でレビューする。node・pnpm の major は mise.toml と Dockerfile の両方を 1 つの PR で上げる",
+      "matchDepNames": [
+        "node",
+        "pnpm"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "node and pnpm major",
+      "groupSlug": "node-pnpm-major"
     },
     {
       "description": "lock file maintenance には公開日時が無く minimumReleaseAge の判定が常に pending になるので、7 日の猶予は api/pyproject.toml の exclude-newer と web/pnpm-workspace.yaml の minimumReleaseAge で守り、CI が通れば自動で merge する",
-      "matchUpdateTypes": ["lockFileMaintenance"],
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
+      ],
       "minimumReleaseAge": null,
-      "automerge": true
+      "automerge": true,
+      "automergeType": "pr"
     }
   ],
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Dockerfile が npm から入れる pnpm の版を更新する (mise.toml の pnpm と同じ版にする)",
-      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
-      "matchStrings": ["npm install --global pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "description": "Dockerfile の ADD が取る pnpm の release asset の、URL のバージョンと sha256 を更新する (tag は v prefix 付きなので currentValue に含めて照合する)。mise.toml の pnpm は mise manager が更新する",
+      "managerFilePatterns": [
+        "/(^|/)Dockerfile$/"
+      ],
+      "matchStrings": [
+        "--checksum=sha256:(?<currentDigest>[a-f0-9]{64})\\s*\\\\\\s*https://github\\.com/pnpm/pnpm/releases/download/(?<currentValue>v\\d+\\.\\d+\\.\\d+)/"
+      ],
+      "datasourceTemplate": "github-release-attachments",
+      "packageNameTemplate": "pnpm/pnpm",
       "depNameTemplate": "pnpm",
-      "datasourceTemplate": "npm"
+      "versioningTemplate": "semver"
     },
     {
       "customType": "regex",
       "description": "dprint.json の公式プラグイン (dprint/dprint-plugin-*) の WASM URL を更新する。@ 以降の sha256 checksum は github-release-attachments datasource が release asset (plugin.wasm) の実ハッシュ照合で追従させる",
-      "managerFilePatterns": ["/(^|/)dprint\\.json$/"],
+      "managerFilePatterns": [
+        "/(^|/)dprint\\.json$/"
+      ],
       "matchStrings": [
         "https://plugins\\.dprint\\.dev/(?<depName>[a-z0-9-]+)-(?<currentValue>\\d+\\.\\d+\\.\\d+)\\.wasm(?:@(?<currentDigest>[a-f0-9]{64}))?"
       ],
@@ -86,7 +106,9 @@
     {
       "customType": "regex",
       "description": "dprint.json の g-plane プラグインの WASM URL を更新する (tag は v prefix 付きなので currentValue に含めて照合する)",
-      "managerFilePatterns": ["/(^|/)dprint\\.json$/"],
+      "managerFilePatterns": [
+        "/(^|/)dprint\\.json$/"
+      ],
       "matchStrings": [
         "https://plugins\\.dprint\\.dev/g-plane/(?<depName>[a-z0-9_-]+)-(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\.wasm(?:@(?<currentDigest>[a-f0-9]{64}))?"
       ],

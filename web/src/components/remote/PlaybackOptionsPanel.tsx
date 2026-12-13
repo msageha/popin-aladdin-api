@@ -2,9 +2,10 @@ import { Clock } from "lucide-react";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "@/api/client";
-import { Button, Field, INPUT_CLASS, Panel } from "@/components/ui";
+import { Button, Field, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf, isKeyOf } from "@/lib/records";
+import { INPUT_CLASS } from "@/lib/styles";
 
 const PLAY_MODE_LABEL: Record<Schemas["PlayMode"], string> = {
   NORMAL: "くり返さない",
@@ -40,7 +41,7 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
         onSubmit={(event) => {
           event.preventDefault();
           const position = Number(minutes) * 60 + Number(seconds);
-          void send(
+          send(
             () => unwrap(api.POST("/api/seek", { body: { seconds: position } })),
             "再生位置を移動しました",
             "この位置へ移動",
@@ -79,7 +80,7 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          void send(
+          send(
             () => unwrap(api.POST("/api/play-mode", { body: { mode } })),
             `「${PLAY_MODE_LABEL[mode]}」にしました`,
             "くり返しの設定",

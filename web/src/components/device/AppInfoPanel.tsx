@@ -1,8 +1,9 @@
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "@/api/client";
-import { Button, INPUT_CLASS, Panel, ResultTable } from "@/components/ui";
+import { Button, Panel, ResultTable } from "@/components/ui";
 import { useQuery } from "@/hooks/useQuery";
+import { INPUT_CLASS } from "@/lib/styles";
 
 /** Android の package 名で、アプリがインストールされているかと版を調べる。 */
 export function AppInfoPanel() {
@@ -21,7 +22,7 @@ export function AppInfoPanel() {
         onSubmit={(event) => {
           event.preventDefault();
           const queried = packageName;
-          void query.run(async (signal) => ({
+          query.run(async (signal) => ({
             queried,
             info: await unwrap(
               api.GET("/api/remote/apps/{package}", {

@@ -19,8 +19,8 @@ dev = [
   "coverage>=7.15.0",
   "hypothesis>=6.170.15",
   "import-linter>=2.13",
-  # 下限は [tool.pytest.ini_options] の strict を持つ版。
-  "pytest>=9.0",
+  # 下限は [tool.pytest] の strict と collect_imported_tests を持つ版。
+  "pytest>=9.1.1",
   "pytest-xdist>=3.8.0",
   # 下限は [tool.ruff] / [tool.ty] の設定が使う規則と設定キーを持つ版。
   "ruff>=0.17",
@@ -29,9 +29,25 @@ dev = [
   "watchfiles>=1.3.0",
 ]
 
-[build-system]
-requires = ["uv_build>=0.13.0,<0.14.0"]
-build-backend = "uv_build"
+[tool.uv]
+# Renovate の minimumReleaseAge と揃え、公開から 7 日未満の版を解決に使わない
+exclude-newer = "7 days"
+package = false
+
+# UV_INDEX_URL やユーザー設定の既定の index で uv.lock の registry が変わらないよう、既定の index を宣言する。
+# UV_DEFAULT_INDEX と、追加の index (UV_INDEX・UV_EXTRA_INDEX_URL・--index・ユーザー設定の [[index]]) は
+# この宣言より先に使われるので、設定すると uv.lock と食い違う。
+[[tool.uv.index]]
+name = "flatt"
+url = "https://pypi.flatt.tech/simple/"
+default = true
+
+[tool.ruff]
+line-length = 88
+src = ["src", "tests"]
+
+[tool.ruff.format]
+line-ending = "lf"
 
 [tool.ruff.lint]
 # 例外メッセージは raise する箇所で URL やデバイスの応答を埋め込んで組み立て、HTTP の detail にそのまま出す。
@@ -50,6 +66,7 @@ select = [
   "D213",
   "DTZ",
   "E",
+  "ERA",
   "EXE",
   "F",
   "FAST",
@@ -71,6 +88,7 @@ select = [
   "PL",
   "PT",
   "PTH",
+  "PYI",
   "Q",
   "RET",
   "RSE",
@@ -111,28 +129,40 @@ ban-relative-imports = "all"
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "__future__.annotations".msg = "annotations are evaluated lazily on Python 3.14 (PEP 649); do not import annotations from __future__"
+# api/ 直下から実行すると src.<module> でも import できてしまい、import-linter の層の検査をすり抜ける。
+"src".msg = "import from the top-level packages under src (api, aladdin, main, settings), not through src"
 
 [tool.importlinter]
-root_packages = ["popin_aladdin_api"]
-# 外部パッケージ (fastapi・httpx・pydantic_settings) の直接の import も、protected 契約で検査する。
+# src 直下の main.py と settings.py は package ではないので root にできない。
+# aladdin から 2 つへの依存は、root の外のモジュールとして forbidden 契約で検査する。
+root_packages = ["api", "aladdin"]
+# 外部パッケージ (fastapi・httpx・pydantic_settings) の直接の import も、protected・forbidden 契約で検査する。
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "main は api・settings・device を組み立て、device は FastAPI 層と設定に依存しない"
+name = "api は aladdin に依存し、aladdin は api に依存しない"
 type = "layers"
-containers = ["popin_aladdin_api"]
 layers = [
-  "main",
   "api",
-  "settings",
-  "device",
+  "aladdin",
 ]
-exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "api は FastAPI 層の組み立て (main) に依存しない"
+type = "forbidden"
+source_modules = ["api"]
+forbidden_modules = ["main"]
+
+[[tool.importlinter.contracts]]
+name = "aladdin は FastAPI 層の組み立て (main) と環境変数の設定 (settings) に依存しない"
+type = "forbidden"
+source_modules = ["aladdin"]
+forbidden_modules = ["main", "settings"]
 
 [[tool.importlinter.contracts]]
 name = "api の層は router のモジュールから deps・schemas へ一方向に依存する"
 type = "layers"
-containers = ["popin_aladdin_api.api"]
+containers = ["api"]
 layers = [
   "remote | renderer | system",
   "deps | schemas",
@@ -140,9 +170,9 @@ layers = [
 exhaustive = true
 
 [[tool.importlinter.contracts]]
-name = "device の層は remote・renderer から upnp、errors・models へ一方向に依存する"
+name = "aladdin の層は remote・renderer から upnp、errors・models へ一方向に依存する"
 type = "layers"
-containers = ["popin_aladdin_api.device"]
+containers = ["aladdin"]
 layers = [
   "remote | renderer",
   "upnp",
@@ -151,46 +181,59 @@ layers = [
 exhaustive = true
 
 [[tool.importlinter.contracts]]
-name = "HTTP の framework を直接 import するのは main と api だけ"
+name = "HTTP の framework を直接 import するのは api だけ (root の外の main は対象外)"
 type = "protected"
 protected_modules = ["fastapi"]
-allowed_importers = ["popin_aladdin_api.main", "popin_aladdin_api.api"]
+allowed_importers = ["api"]
 
 [[tool.importlinter.contracts]]
-name = "HTTP client を直接 import するのは device.renderer だけ"
+name = "HTTP client を直接 import するのは aladdin.renderer だけ"
 type = "protected"
 protected_modules = ["httpx"]
-allowed_importers = ["popin_aladdin_api.device.renderer"]
+allowed_importers = ["aladdin.renderer"]
 
 [[tool.importlinter.contracts]]
-name = "環境変数の読み込みは settings だけ"
-type = "protected"
-protected_modules = ["pydantic_settings"]
-allowed_importers = ["popin_aladdin_api.settings"]
+name = "環境変数の読み込みは root の外の settings だけが行う"
+type = "forbidden"
+source_modules = ["api", "aladdin"]
+forbidden_modules = ["pydantic_settings"]
 
 [tool.ty.environment]
+root = ["./src", "."]
 python-platform = "linux"
 
 [tool.ty.analysis]
-# 抑制は `ty: ignore` に一本化する。
+# `# type: ignore` を無視し、抑制は規則名付きの `# ty: ignore[<規則>]` だけにする。
 respect-type-ignore-comments = false
 strict-equality-semantics = true
+strict-generic-narrowing = true
 
 [tool.ty.rules]
-missing-override-decorator = "error"
-blanket-ignore-comment = "error"
-# 既定で無効だが、型引数の書き忘れ (list が list[Unknown] になり検査が効かなくなる) と、実行時の NameError を検出する。
-missing-type-argument = "error"
-possibly-unresolved-reference = "error"
+# 既定で無効や warning の規則も含め、全規則を error にする。
+all = "error"
 
-[tool.pytest.ini_options]
+# ini_options ではなく [tool.pytest] に書くと、設定値を TOML の型で検証する。
+[tool.pytest]
 testpaths = ["tests"]
+pythonpath = ["src"]
+python_functions = ["test_*"]
 strict = true
+# テストモジュールが import した test_* を、そのモジュールのテストとして重ねて収集しない。
+collect_imported_tests = false
 # 依存の非推奨警告を見落とさない。
 filterwarnings = ["error"]
+# importlib: テストの import のために sys.path を書き換えない。
 # テストは worker ごとに API サーバーと fake のデバイスを 1 組起動して並列に走る (tests/conftest.py)。
-# 1 秒程度かかるテスト (応答のタイムアウト・長押し・発見の待ち) が偏らないよう、空いた worker が残りを引き取る worksteal で配る。
-addopts = ["-ra", "--tb=short", "--numprocesses=auto", "--dist=worksteal"]
+# worker を増やすほど起動 (pytest と uvicorn の 2 プロセス) が重なり、テスト本体の短縮を打ち消すので 4 までにする。
+# 1 秒程度かかるテスト (応答のタイムアウト・長押し・発見の待ち) が一部の worker に偏らないよう、手の空いた worker が残りを引き取る worksteal で配る。
+addopts = [
+  "-ra",
+  "--tb=short",
+  "--import-mode=importlib",
+  "--numprocesses=auto",
+  "--maxprocesses=4",
+  "--dist=worksteal",
+]
 
 [tool.coverage.run]
 source = ["src"]
@@ -204,14 +247,3 @@ disable_warnings = ["no-data-collected"]
 
 [tool.coverage.report]
 show_missing = true
-
-[tool.uv]
-# Renovate の minimumReleaseAge と揃え、公開から 7 日未満の版を解決に使わない
-exclude-newer = "7 days"
-
-# UV_INDEX_URL やユーザー設定の index-url で uv.lock の取得元が変わらないよう、それらより優先される既定の index を宣言する。
-# UV_DEFAULT_INDEX と、UV_INDEX・ユーザー設定の (explicit でない) 追加の index はこの宣言より先に効くので、設定した環境では変わりうる。
-[[tool.uv.index]]
-name = "flatt"
-url = "https://pypi.flatt.tech/simple/"
-default = true

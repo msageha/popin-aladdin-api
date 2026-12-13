@@ -17,8 +17,8 @@ from typing import Any, cast, override
 
 from pydantic import BaseModel, ValidationError
 
-from popin_aladdin_api.device.errors import AladdinConnectionError, AladdinError
-from popin_aladdin_api.device.models import (
+from aladdin.errors import AladdinConnectionError, AladdinError
+from aladdin.models import (
     DiscoveredDevice,
     LightButton,
     ProjectorKey,

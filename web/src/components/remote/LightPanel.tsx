@@ -67,7 +67,7 @@ export function LightPanel() {
               variant={button === "on" ? "primary" : "default"}
               icon={icon}
               shape="large"
-              onClick={() => void press(button)}
+              onClick={() => press(button)}
             >
               {label}
             </Button>
@@ -82,7 +82,7 @@ export function LightPanel() {
             {buttons
               .filter(([, light]) => light.group === group)
               .map(([button, { label, icon }]) => (
-                <Button key={button} icon={icon} shape="compact" onClick={() => void press(button)}>
+                <Button key={button} icon={icon} shape="compact" onClick={() => press(button)}>
                   {label}
                 </Button>
               ))}

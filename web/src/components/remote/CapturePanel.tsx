@@ -45,7 +45,7 @@ export function CapturePanel() {
       <Button
         icon={Camera}
         disabled={operation.pending}
-        onClick={() => void capture()}
+        onClick={() => capture()}
         className="self-start"
       >
         {operation.pending ? "撮影しています…" : "撮影する"}

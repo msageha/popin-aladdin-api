@@ -10,8 +10,8 @@ from urllib.parse import urljoin
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
-from popin_aladdin_api.device.errors import AladdinError, AladdinSoapError
-from popin_aladdin_api.device.models import DeviceDescription, UpnpService
+from aladdin.errors import AladdinError, AladdinSoapError
+from aladdin.models import DeviceDescription, UpnpService
 
 SOAP_ENVELOPE_NS = "http://schemas.xmlsoap.org/soap/envelope/"
 SOAP_ENCODING_NS = "http://schemas.xmlsoap.org/soap/encoding/"
@@ -77,11 +77,13 @@ def _soap_fault(fault: ET.Element, *, action: str) -> AladdinSoapError:
     fault_string = fault.findtext("{*}faultstring")
     error_code = fault.findtext(".//{*}errorCode")
     error_description = fault.findtext(".//{*}errorDescription")
-    parts = [part for part in (fault_code, fault_string) if part]
-    if error_code or error_description:
+    parts = [part for part in (fault_code, fault_string) if part is not None and part]
+    if (error_code is not None and error_code) or (
+        error_description is not None and error_description
+    ):
         parts.append(f"UPnPError {error_code}: {error_description}")
     try:
-        upnp_error_code = int(error_code) if error_code else None
+        upnp_error_code = int(error_code) if error_code is not None else None
     except ValueError:
         upnp_error_code = None
     return AladdinSoapError(
@@ -98,8 +100,8 @@ def parse_device_description(xml: str, *, base_url: str) -> DeviceDescription:
         raise AladdinError("device description has no <device> element")
     services: dict[str, UpnpService] = {}
     for service in device.iterfind("{*}serviceList/{*}service"):
-        service_type = service.findtext("{*}serviceType")
-        control_url = service.findtext("{*}controlURL") or ""
+        service_type = service.findtext("{*}serviceType", default="")
+        control_url = service.findtext("{*}controlURL", default="")
         if not service_type:
             continue
         try:
@@ -139,7 +141,7 @@ def _parse_xml(xml: str, *, subject: str) -> ET.Element:
 
 def parse_duration(value: str | None) -> float | None:
     """AVTransport の ``H:MM:SS(.fff)`` を秒にする。空や NOT_IMPLEMENTED は None。"""
-    if not value or value == "NOT_IMPLEMENTED":
+    if value is None or value in {"", "NOT_IMPLEMENTED"}:
         return None
     try:
         parts = [float(part) for part in value.split(":")]
