@@ -176,28 +176,27 @@ commit が `.git/hooks/pre-commit.legacy` から失敗するときは、以前�
 | hook                                                        | commit 時  | push 時 | 対象                                               | 内容                                                                                                  |
 | ----------------------------------------------------------- | :--------: | :-----: | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | trailing-whitespace / end-of-file-fixer / mixed-line-ending |    修正    |    -    | 全ファイル                                         | 空白と改行を直す                                                                                      |
-| check-yaml / check-json / check-toml                        |     ✓      |    ✓    | YAML / JSON / TOML                                 | 構文を検査する                                                                                        |
-| check-added-large-files                                     |     ✓      |    ✓    | 渡したファイルすべて                               | 大きなファイルを止める                                                                                |
-| check-merge-conflict                                        |     ✓      |    ✓    | 全ファイル (merge・rebase の途中でなくても)        | conflict の印を検査する                                                                               |
+| check-yaml / check-json / check-toml                        |     ✓      |    -    | YAML / JSON / TOML                                 | 構文を検査する                                                                                        |
+| check-added-large-files                                     |     ✓      |    -    | 渡したファイルすべて                               | 大きなファイルを止める                                                                                |
+| check-merge-conflict                                        |     ✓      |    -    | 全ファイル (merge・rebase の途中でなくても)        | conflict の印を検査する                                                                               |
 | no-commit-to-branch                                         |     ✓      |    -    | -                                                  | main を checkout しているときの commit を止める                                                       |
 | mise-task-docs                                              |    修正    |    -    | `mise.toml`・`README.md`                           | README のタスク一覧を同期する (`mise run docs`)                                                       |
 | dprint-fmt                                                  |    修正    |    -    | json / yaml / markdown / toml / Dockerfile         | 整形する                                                                                              |
 | ruff-isort / ruff-format                                    |    修正    |    -    | Python のファイル                                  | commit するファイルの import を並べ替えて整形する                                                     |
-| lint                                                        |     ✓      |    ✓    | Python のファイル・Python の設定 (\*)              | 作業ツリー全体に `mise run lint` を実行する                                                           |
+| lint                                                        |     ✓      |    -    | Python のファイル・Python の設定 (\*)              | 作業ツリー全体に `mise run lint` を実行する                                                           |
 | test                                                        |     -      |    ✓    | Python のファイル・Python の設定 (\*)              | `mise run test` を実行する                                                                            |
 | format-web                                                  |    修正    |    -    | `web/`                                             | commit するファイルを biome で整形する                                                                |
-| lint-web                                                    |     ✓      |    ✓    | `web/`・`api/src/`・Python と mise の設定          | `mise run lint-web` を実行する (型は API の OpenAPI から生成するので、API のコードの変更でも実行する) |
-| jactionlint                                                 |     ✓      |    ✓    | workflow                                           | workflow の静的検査                                                                                   |
-| zizmor                                                      |     ✓      |    ✓    | `.github/`・`.pre-commit-config.yaml`・`mise.toml` | workflow と hook の設定のセキュリティ監査 (offline の audit だけ)                                     |
-| hadolint                                                    |     ✓      |    ✓    | Dockerfile                                         | Dockerfile の静的検査                                                                                 |
-| typos                                                       |     ✓      |    ✓    | 全ファイル                                         | 英単語の typo を検査する                                                                              |
+| lint-web                                                    |     ✓      |    -    | `web/`・`api/src/`・Python と mise の設定          | `mise run lint-web` を実行する (型は API の OpenAPI から生成するので、API のコードの変更でも実行する) |
+| jactionlint                                                 |     ✓      |    -    | workflow                                           | workflow の静的検査                                                                                   |
+| zizmor                                                      |     ✓      |    -    | `.github/`・`.pre-commit-config.yaml`・`mise.toml` | workflow と hook の設定のセキュリティ監査 (offline の audit だけ)                                     |
+| hadolint                                                    |     ✓      |    -    | Dockerfile                                         | Dockerfile の静的検査                                                                                 |
+| typos                                                       |     ✓      |    -    | 全ファイル                                         | 英単語の typo を検査する                                                                              |
 | gitleaks                                                    |     ✓      |    -    | staged の差分                                      | secret を検出する                                                                                     |
 | commitlint                                                  | commit-msg |    -    | commit message                                     | Conventional Commits (`type(scope): subject`) か検査する                                              |
 
 (\*) `api/` の下の `.py`・`.pyi`、`api/pyproject.toml`・`api/uv.lock`・`api/.python-version`・`mise.toml`・`mise.lock` の変更か削除。
 
-- ファイルを書き換える hook (表の「修正」) は commit 時だけに走ります。push 時の hook は push する commit ではなく作業ツリーを見るので、次の作業のファイルを書き換えないためです。
-- `lint`・`lint-web`・`test` は手元の事前検査で、push した変更の最終的な判定は PR の CI が行います。
+- `lint`・`lint-web`・`test` は手元の事前検査で、push した変更の最終的な判定は PR の CI が行います。`test` は push 時の hook で、push する commit ではなく作業ツリーを検査します。
 - `mise run pre-commit` は検証用なので、main を checkout したままでも使えるよう `no-commit-to-branch` を除きます。
 
 ### 各ツールの設定
