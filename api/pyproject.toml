@@ -136,7 +136,7 @@ ban-relative-imports = "all"
 # src 直下の main.py と settings.py は package ではないので root にできない。
 # aladdin から 2 つへの依存は、root の外のモジュールとして forbidden 契約で検査する。
 root_packages = ["api", "aladdin"]
-# 外部パッケージ (fastapi・httpx・pydantic_settings) の直接の import も、protected・forbidden 契約で検査する。
+# 外部パッケージ (fastapi・starlette・httpx・pydantic_settings) の直接の import も、protected・forbidden 契約で検査する。
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -160,11 +160,11 @@ source_modules = ["aladdin"]
 forbidden_modules = ["main", "settings"]
 
 [[tool.importlinter.contracts]]
-name = "api の層は router のモジュールから deps・schemas へ一方向に依存する"
+name = "api の層は router のモジュール・web から deps・schemas へ一方向に依存する"
 type = "layers"
 containers = ["api"]
 layers = [
-  "remote | renderer | system",
+  "remote | renderer | system | web",
   "deps | schemas",
 ]
 exhaustive = true
@@ -183,7 +183,7 @@ exhaustive = true
 [[tool.importlinter.contracts]]
 name = "HTTP の framework を直接 import するのは api だけ (root の外の main は対象外)"
 type = "protected"
-protected_modules = ["fastapi"]
+protected_modules = ["fastapi", "starlette"]
 allowed_importers = ["api"]
 
 [[tool.importlinter.contracts]]
