@@ -18,7 +18,7 @@ Python を扱う mise task (`dev`・`test`・`lint`・`format`・`clean`) は mi
 - `mise run pre-commit`: commit 時の hook (dprint・jactionlint・zizmor・hadolint・typos・ruff の整形・lint・gitleaks 等) を全追跡ファイルに実行する (CI の `prek` job は zizmor と jactionlint を online の検査込みの別 step でも、`gitleaks / gitleaks` job は gitleaks を履歴全体にも実行する)。整形の hook はファイルを書き換える。
 - `mise run check-image`: Docker イメージを `popin-aladdin-api:latest` として build し、ダミーの設定・read-only・capability なしで起動して `/api/health` と Web UI (HTML と、それが読む JS・CSS と、JS が `"./<name>.js"` で import するファイル) の応答と、HTML が別のサイトのページへの埋め込みを禁じるヘッダ (`frame-ancestors 'none'`) と毎回の検証を求めるヘッダ (`no-cache`)、`_astro/` のファイルが検証なしのキャッシュを許すヘッダ (`immutable`) を返すことを確かめる (CI の `image` job が amd64 / arm64 で同じ task を実行する)。image の build の入力 (`Dockerfile`・`.dockerignore`・`mise.toml`・`mise.lock`・`api/.python-version`・`api/pyproject.toml`・`api/uv.lock`・`api/src/`・`web/`) か、この task を変えたら実行する。Docker を使えない環境では、その変更を含む commit で走った PR の `image` job の結果で確かめ、無ければ未検証と報告する。ランナーは distroless で shell が無いので、中は `docker run --rm --entrypoint python popin-aladdin-api:latest -c '<code>'` で調べる。
 - `mise run docs`: `mise.toml` の tasks を変更したあと README のタスク一覧を同期する。
-- git hook: commit 時は整形の hook と lint、push 時は lint と test が走る (対象のファイルが変わったときだけ。docs/development.md「pre-commit hooks」)。main を checkout しているときの commit は `no-commit-to-branch` hook が止める (`mise run pre-commit` はこの hook を除く)。commit 時の hook がファイルを書き換えると、その commit は失敗する。書き換えた差分を見直し、stage し直してから commit し直す。
+- git hook: commit 時は整形の hook と lint、push 時は test が走る (対象のファイルが変わったときだけ。docs/development.md「pre-commit hooks」)。main を checkout しているときの commit は `no-commit-to-branch` hook が止める (`mise run pre-commit` はこの hook を除く)。commit 時の hook がファイルを書き換えると、その commit は失敗する。書き換えた差分を見直し、stage し直してから commit し直す。
 
 ## 規約
 
