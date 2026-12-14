@@ -1,6 +1,6 @@
 import json
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     AfterValidator,
@@ -203,3 +203,8 @@ class SoapRequest(_Request):
         default=False,
         description="読み取り専用と分かっているアクション以外を送るには true が必須",
     )
+
+
+class CaptureResult(BaseModel):
+    action: Literal["capture"]
+    image_url: str

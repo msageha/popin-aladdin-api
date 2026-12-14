@@ -10,7 +10,7 @@ import {
   Undo2,
 } from "lucide-react";
 
-import { api, type Schemas, unwrap } from "@/api/client";
+import { type ProjectorKey, postKey } from "@/api/generated";
 import { Button, Disclosure, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf } from "@/lib/records";
@@ -18,33 +18,32 @@ import { entriesOf } from "@/lib/records";
 /** dpad は十字キー、main と apps はいつも見せるボタン、more は「そのほかのボタン」に畳むボタン。 */
 type KeyGroup = "dpad" | "main" | "apps" | "more";
 
-const KEYS: Record<Schemas["ProjectorKey"], { label: string; group: KeyGroup; icon?: LucideIcon }> =
-  {
-    up: { label: "上", group: "dpad", icon: ChevronUp },
-    left: { label: "左", group: "dpad", icon: ChevronLeft },
-    ok: { label: "決定", group: "dpad" },
-    right: { label: "右", group: "dpad", icon: ChevronRight },
-    down: { label: "下", group: "dpad", icon: ChevronDown },
-    back: { label: "戻る", group: "main", icon: Undo2 },
-    home: { label: "ホーム", group: "main", icon: House },
-    menu: { label: "メニュー", group: "main", icon: Menu },
-    youtube: { label: "YouTube", group: "apps" },
-    netflix: { label: "Netflix", group: "apps" },
-    prime_video: { label: "Prime Video", group: "apps" },
-    vol_down: { label: "音量を下げる", group: "more" },
-    vol_up: { label: "音量を上げる", group: "more" },
-    focus_minus: { label: "ピント −", group: "more" },
-    focus_plus: { label: "ピント ＋", group: "more" },
-    power: { label: "電源メニュー", group: "more" },
-    settings: { label: "設定", group: "more" },
-    home_long: { label: "ホームを長押し", group: "more" },
-    menu_long: { label: "メニューを長押し", group: "more" },
-    custom: { label: "カスタム", group: "more" },
-    custom_long: { label: "カスタムを長押し", group: "more" },
-  };
+const KEYS: Record<ProjectorKey, { label: string; group: KeyGroup; icon?: LucideIcon }> = {
+  up: { label: "上", group: "dpad", icon: ChevronUp },
+  left: { label: "左", group: "dpad", icon: ChevronLeft },
+  ok: { label: "決定", group: "dpad" },
+  right: { label: "右", group: "dpad", icon: ChevronRight },
+  down: { label: "下", group: "dpad", icon: ChevronDown },
+  back: { label: "戻る", group: "main", icon: Undo2 },
+  home: { label: "ホーム", group: "main", icon: House },
+  menu: { label: "メニュー", group: "main", icon: Menu },
+  youtube: { label: "YouTube", group: "apps" },
+  netflix: { label: "Netflix", group: "apps" },
+  prime_video: { label: "Prime Video", group: "apps" },
+  vol_down: { label: "音量を下げる", group: "more" },
+  vol_up: { label: "音量を上げる", group: "more" },
+  focus_minus: { label: "ピント −", group: "more" },
+  focus_plus: { label: "ピント ＋", group: "more" },
+  power: { label: "電源メニュー", group: "more" },
+  settings: { label: "設定", group: "more" },
+  home_long: { label: "ホームを長押し", group: "more" },
+  menu_long: { label: "メニューを長押し", group: "more" },
+  custom: { label: "カスタム", group: "more" },
+  custom_long: { label: "カスタムを長押し", group: "more" },
+};
 
 // 十字キーは、丸い台の上に十字に並べる。
-const DPAD_POSITION: Partial<Record<Schemas["ProjectorKey"], string>> = {
+const DPAD_POSITION: Partial<Record<ProjectorKey, string>> = {
   up: "col-start-2 row-start-1",
   left: "col-start-1 row-start-2",
   ok: "col-start-2 row-start-2",
@@ -52,7 +51,7 @@ const DPAD_POSITION: Partial<Record<Schemas["ProjectorKey"], string>> = {
   down: "col-start-2 row-start-3",
 };
 
-const VOLUME_KEYS: ReadonlySet<Schemas["ProjectorKey"]> = new Set(["vol_up", "vol_down"]);
+const VOLUME_KEYS: ReadonlySet<ProjectorKey> = new Set(["vol_up", "vol_down"]);
 
 /** `onVolumeChanged` は、音量キーを送った後に呼ぶ (音量の表示を取得し直すため)。 */
 export function KeyPanel({ onVolumeChanged }: { onVolumeChanged: () => void }) {
@@ -61,13 +60,9 @@ export function KeyPanel({ onVolumeChanged }: { onVolumeChanged: () => void }) {
   const keys = entriesOf(KEYS);
   const inGroup = (group: KeyGroup) => keys.filter(([, key]) => key.group === group);
 
-  const press = async (button: Schemas["ProjectorKey"]) => {
+  const press = async (button: ProjectorKey) => {
     const { label } = KEYS[button];
-    await operation.send(
-      () => unwrap(api.POST("/api/key", { body: { button } })),
-      `「${label}」を送りました`,
-      label,
-    );
+    await operation.send(() => postKey({ button }), `「${label}」を送りました`, label);
     if (VOLUME_KEYS.has(button)) {
       onVolumeChanged();
     }

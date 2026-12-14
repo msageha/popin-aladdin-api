@@ -13,17 +13,14 @@ import {
   SunDim,
 } from "lucide-react";
 
-import { api, type Schemas, unwrap } from "@/api/client";
+import { type LightButton, postLight } from "@/api/generated";
 import { Button, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf } from "@/lib/records";
 
 type LightGroup = "power" | "brightness" | "color" | "mode";
 
-const LIGHT_BUTTONS: Record<
-  Schemas["LightButton"],
-  { label: string; group: LightGroup; icon: LucideIcon }
-> = {
+const LIGHT_BUTTONS: Record<LightButton, { label: string; group: LightGroup; icon: LucideIcon }> = {
   on: { label: "点ける", group: "power", icon: Lightbulb },
   off: { label: "消す", group: "power", icon: LightbulbOff },
   darker: { label: "暗く", group: "brightness", icon: SunDim },
@@ -47,13 +44,9 @@ export function LightPanel() {
   const operation = useOperation();
   const buttons = entriesOf(LIGHT_BUTTONS);
 
-  const press = (button: Schemas["LightButton"]) => {
+  const press = (button: LightButton) => {
     const { label } = LIGHT_BUTTONS[button];
-    return operation.send(
-      () => unwrap(api.POST("/api/light", { body: { button } })),
-      `「${label}」を送りました`,
-      label,
-    );
+    return operation.send(() => postLight({ button }), `「${label}」を送りました`, label);
   };
 
   return (

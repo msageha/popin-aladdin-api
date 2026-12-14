@@ -1,7 +1,8 @@
 import { Film } from "lucide-react";
 import { useState } from "react";
 
-import { ApiError, api, unwrap } from "@/api/client";
+import { ApiError } from "@/api/client";
+import { postCast } from "@/api/generated";
 import { Button, Disclosure, Field, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf, isKeyOf } from "@/lib/records";
@@ -45,18 +46,14 @@ export function CastPanel({ onChanged }: { onChanged: () => void }) {
           await operation.send(
             async () => {
               try {
-                return await unwrap(
-                  api.POST("/api/cast", {
-                    body: {
-                      uri,
-                      upnp_class: mediaClass,
-                      autoplay: playNow,
-                      // 空欄は省き、API の既定値 (既定のタイトルと、タイトルと種類から作るメタデータ) を使う。
-                      ...(title === "" ? {} : { title }),
-                      ...(metadata === "" ? {} : { metadata }),
-                    },
-                  }),
-                );
+                return await postCast({
+                  uri,
+                  upnp_class: mediaClass,
+                  autoplay: playNow,
+                  // 空欄は省き、API の既定値 (既定のタイトルと、タイトルと種類から作るメタデータ) を使う。
+                  ...(title === "" ? {} : { title }),
+                  ...(metadata === "" ? {} : { metadata }),
+                });
               } catch (cause) {
                 // API は読み込み (SetAVTransportURI) の後に再生 (Play) を送るので、デバイスが再生だけを
                 // 失敗しても失敗を返す。入力の誤りや API に届かなかったときは、何も読み込んでいない。

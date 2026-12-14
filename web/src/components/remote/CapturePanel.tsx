@@ -1,7 +1,7 @@
 import { Camera } from "lucide-react";
 import { useState } from "react";
 
-import { api, unwrap } from "@/api/client";
+import { postCapture } from "@/api/generated";
 import { Button, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 
@@ -14,10 +14,7 @@ export function CapturePanel() {
   const capture = async () => {
     // 失敗したら前の撮影の画像を消し、今の画面と取り違えさせない。
     const succeeded = await operation.send(async () => {
-      const { image_url: captured } = await unwrap(api.POST("/api/capture"));
-      if (captured === undefined) {
-        throw new Error("API の応答に image_url がありません");
-      }
+      const { image_url: captured } = await postCapture();
       // 画像とリンクに使うので、デバイスが返した値でも http(s) 以外は開かない。
       const { protocol } = new URL(captured);
       if (protocol !== "http:" && protocol !== "https:") {

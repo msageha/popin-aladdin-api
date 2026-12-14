@@ -1,13 +1,13 @@
 import { Clock } from "lucide-react";
 import { useState } from "react";
 
-import { api, type Schemas, unwrap } from "@/api/client";
+import { type PlayMode, postPlayMode, postSeek } from "@/api/generated";
 import { Button, Field, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf, isKeyOf } from "@/lib/records";
 import { INPUT_CLASS } from "@/lib/styles";
 
-const PLAY_MODE_LABEL: Record<Schemas["PlayMode"], string> = {
+const PLAY_MODE_LABEL: Record<PlayMode, string> = {
   NORMAL: "くり返さない",
   REPEAT_ONE: "1 曲をくり返す",
   REPEAT_ALL: "全部をくり返す",
@@ -21,7 +21,7 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
   // 何も入れずに送って先頭へ戻らないよう、空欄から始めて入力を求める。
   const [minutes, setMinutes] = useState("");
   const [seconds, setSeconds] = useState("");
-  const [mode, setMode] = useState<Schemas["PlayMode"]>("NORMAL");
+  const [mode, setMode] = useState<PlayMode>("NORMAL");
 
   const send = async (call: () => Promise<unknown>, message: string, label: string) => {
     await operation.send(call, message, label);
@@ -41,11 +41,7 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
         onSubmit={(event) => {
           event.preventDefault();
           const position = Number(minutes) * 60 + Number(seconds);
-          send(
-            () => unwrap(api.POST("/api/seek", { body: { seconds: position } })),
-            "再生位置を移動しました",
-            "この位置へ移動",
-          );
+          send(() => postSeek({ seconds: position }), "再生位置を移動しました", "この位置へ移動");
         }}
       >
         <Field label="分" className="w-24">
@@ -81,7 +77,7 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
         onSubmit={(event) => {
           event.preventDefault();
           send(
-            () => unwrap(api.POST("/api/play-mode", { body: { mode } })),
+            () => postPlayMode({ mode }),
             `「${PLAY_MODE_LABEL[mode]}」にしました`,
             "くり返しの設定",
           );

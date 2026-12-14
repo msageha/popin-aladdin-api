@@ -18,6 +18,7 @@ from aladdin.remote import (
 )
 from api.deps import RemoteDep, device_lock
 from api.schemas import (
+    CaptureResult,
     DeeplinkRequest,
     KeyRequest,
     LightRequest,
@@ -130,9 +131,9 @@ async def free_memory(remote: RemoteDep) -> dict[str, str]:
 
 
 @device_router.post("/capture")
-async def capture(remote: RemoteDep) -> dict[str, str]:
+async def capture(remote: RemoteDep) -> CaptureResult:
     """画面を撮影させ、デバイス上の画像 URL を返す。URL はデバイスと同じ LAN から取得できる。"""
-    return {"action": "capture", "image_url": await remote.screenshot()}
+    return CaptureResult(action="capture", image_url=await remote.screenshot())
 
 
 @device_router.post("/power/off")

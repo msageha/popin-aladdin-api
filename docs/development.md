@@ -90,8 +90,8 @@ web/
     hooks/useOperation.ts  デバイスを操作するリクエストを操作した順に送り、失敗・送信中・届いた知らせを持つ
     hooks/useFlash.ts  操作が届いたことを数秒だけ見せる知らせ
     lib/records.ts     API の列挙型をキーにした Record のキーと組を、キーの型のまま取り出す
-    api/client.ts      openapi-fetch の client と、失敗を画面の文言にする処理
-    api/schema.d.ts    mise run openapi-types が API の OpenAPI から生成する型 (追跡しない)
+    api/client.ts      生成した関数が要求を送る fetch (期限・中断) と、失敗を画面の文言にする処理
+    api/generated.ts   mise run openapi-client が API の OpenAPI から orval で生成する、API を呼ぶ関数と型 (追跡しない)
 ```
 
 ```mermaid
@@ -99,10 +99,10 @@ flowchart LR
     src[web/src] -- "mise run build-web<br/>(astro build)" --> static[api/src/api/static]
     static -- "/static/ で配信" --> browser([ブラウザ])
     browser -- "/api/*" --> api[API サーバー]
-    openapi[API の OpenAPI] -- "mise run openapi-types" --> schema[web/src/api/schema.d.ts]
+    openapi[API の OpenAPI] -- "mise run openapi-client<br/>(orval)" --> generated[web/src/api/generated.ts]
 ```
 
-- API の要求と応答の型は OpenAPI から生成し、ボタンのラベルなどは API の列挙型 (`LightButton`・`ProjectorKey`・`PlayMode`) をキーにした `Record` で持ちます。API の変更で web UI が合わなくなると、`mise run lint-web` (型を生成し直してから検査する) が失敗します。
+- API を呼ぶ関数と要求・応答の型は OpenAPI から [orval](https://orval.dev/) で生成し (Docker の build も `builder` stage が出した OpenAPI から同じ設定 `web/orval.config.ts` で生成する)、ボタンのラベルなどは API の列挙型 (`LightButton`・`ProjectorKey`・`PlayMode`) をキーにした `Record` で持ちます。API の変更で web UI が合わなくなると、`mise run lint-web` (関数と型を生成し直してから検査する) が失敗します。
 - デバイスを操作するリクエストは `useOperation` が、ページ内のすべてのパネルを通して操作した順に 1 つずつ送ります。API はリクエストを受け付けた順に処理しますが、ブラウザは並行して送ったリクエストの到着順を保証しないので、「下」→「決定」のような操作の順が入れ替わらないようにします。
 - 開発中は `mise run dev` (API サーバー) と `mise run dev-web` を並べて起動し、`http://127.0.0.1:4321/static/` を開きます。dev サーバーは `/api` を API サーバーへ転送し、コードの変更をすぐ反映します。
 - Docker のイメージは、`mise.lock` の node・pnpm を mise で入れた stage で `web/` を build し、`/app/src/api/static/` に入れます。手元の `mise run build-web` の結果は使いません。
