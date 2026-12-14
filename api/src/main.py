@@ -1,21 +1,18 @@
 """FastAPI アプリ。デバイスクライアントの生成 / 破棄、device 層の例外から HTTP status への変換、web UI の配信を行う。"""
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
-from starlette.middleware.base import RequestResponseEndpoint
 
 from aladdin.errors import AladdinConnectionError, AladdinError
 from aladdin.remote import RemoteClient
 from aladdin.renderer import RendererClient
-from api import router
+from api import WebFiles, router
 from settings import settings
 
 
@@ -52,33 +49,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(router)
-# `mise run build-web` (Docker では Dockerfile) が `web/` を build して置く。
-app.mount(
-    "/static",
-    StaticFiles(directory=Path(__file__).parent / "api" / "static", html=True),
-    name="web",
-)
-
-
-@app.middleware("http")
-# starlette は middleware を dispatch(request, call_next) と位置引数で呼ぶ
-async def deny_framing(  # noqa: PLR0917
-    request: Request, call_next: RequestResponseEndpoint
-) -> Response:
-    # 認証の無い操作画面を別の origin のページに iframe で埋め込ませ、ボタンを押させる攻撃 (clickjacking) を防ぐ。
-    # web UI の CSP は HTML の meta で出すが、meta では frame-ancestors を指定できないので、応答のヘッダーで付ける。
-    response = await call_next(request)
-    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
-    return response
 
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 @app.middleware("http")
-# starlette は middleware を dispatch(request, call_next) と位置引数で呼ぶ
-async def reject_cross_origin_writes(  # noqa: PLR0917
-    request: Request, call_next: RequestResponseEndpoint
+async def reject_cross_origin_writes(  # noqa: PLR0917 - Starlette が位置引数で呼ぶ
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     # 本文の無い POST (/api/stop など) は CORS の preflight を経ないので、ブラウザは別のサイトのページからも送り、
     # 認証が無いのでそれだけでデバイスを操作できる (CSRF。JSON の本文は Content-Type が JSON でないと受け付けない
@@ -100,6 +78,20 @@ async def reject_cross_origin_writes(  # noqa: PLR0917
             },
         )
     return await call_next(request)
+
+
+@app.middleware("http")
+async def add_security_headers(  # noqa: PLR0917 - Starlette が位置引数で呼ぶ
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    # web UI と /docs の Swagger UI からはデバイスを操作できるので、別のサイトのページに埋め込ませない (clickjacking の防止)。
+    # web UI の <meta> の CSP では frame-ancestors を指定できないので、ヘッダで付ける。
+    # nosniff は、応答を Content-Type と違う種類 (JSON を script など) としてブラウザに解釈させない。
+    # Starlette は後に登録した middleware を外側で動かすので、最後に登録し、ほかの middleware が返す応答にも付ける。
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.exception_handler(RequestValidationError)
@@ -128,6 +120,9 @@ async def device_error(_: Request, exc: AladdinError) -> JSONResponse:
             "upnp_error_code": exc.upnp_error_code,
         },
     )
+
+
+app.mount("/static", WebFiles())
 
 
 @app.get("/", include_in_schema=False)
