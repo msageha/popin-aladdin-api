@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { type RemoteAppInfo, remoteAppInfoApiRemoteAppsPackageGet } from "@/api/generated";
+import { getRemoteAppsPackage, type RemoteAppInfo } from "@/api/generated";
 import { Button, Panel, ResultTable } from "@/components/ui";
 import { useQuery } from "@/hooks/useQuery";
 import { INPUT_CLASS } from "@/lib/styles";
@@ -24,7 +24,7 @@ export function AppInfoPanel() {
           const queried = packageName;
           query.run(async (signal) => ({
             queried,
-            info: await remoteAppInfoApiRemoteAppsPackageGet(queried, { signal }),
+            info: await getRemoteAppsPackage(queried, { signal }),
           }));
         }}
       >

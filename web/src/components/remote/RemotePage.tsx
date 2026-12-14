@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { type RendererStatus, statusApiStatusGet } from "@/api/generated";
+import { getStatus, type RendererStatus } from "@/api/generated";
 import { CapturePanel } from "@/components/remote/CapturePanel";
 import { CastPanel } from "@/components/remote/CastPanel";
 import { DeeplinkPanel } from "@/components/remote/DeeplinkPanel";
@@ -36,7 +36,7 @@ export function RemotePage() {
         await operationsSettled();
         // ここから後に頼まれた取り直しは、この照会の後に終わった操作の結果を見せるため、別に取る。
         scheduledReload.current = null;
-        await run((signal) => statusApiStatusGet({ signal }));
+        await run((signal) => getStatus({ signal }));
       } finally {
         setReloading((count) => count - 1);
       }

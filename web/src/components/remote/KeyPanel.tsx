@@ -10,7 +10,7 @@ import {
   Undo2,
 } from "lucide-react";
 
-import { keyApiKeyPost, type ProjectorKey } from "@/api/generated";
+import { type ProjectorKey, postKey } from "@/api/generated";
 import { Button, Disclosure, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf } from "@/lib/records";
@@ -62,7 +62,7 @@ export function KeyPanel({ onVolumeChanged }: { onVolumeChanged: () => void }) {
 
   const press = async (button: ProjectorKey) => {
     const { label } = KEYS[button];
-    await operation.send(() => keyApiKeyPost({ button }), `「${label}」を送りました`, label);
+    await operation.send(() => postKey({ button }), `「${label}」を送りました`, label);
     if (VOLUME_KEYS.has(button)) {
       onVolumeChanged();
     }

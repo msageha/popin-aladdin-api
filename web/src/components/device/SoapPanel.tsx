@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 
-import { type SoapRequest, soapApiSoapPost } from "@/api/generated";
+import { postSoap, type SoapRequest } from "@/api/generated";
 import { Button, Panel, ResultTable } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { INPUT_CLASS } from "@/lib/styles";
@@ -78,7 +78,7 @@ export function SoapPanel() {
           // 状態を変えるアクションの確認は、この送信だけに使い、次の送信に持ち越さない。
           setConfirm(false);
           const succeeded = await operation.send(async () => {
-            const result = await soapApiSoapPost({ service, action, args, confirm });
+            const result = await postSoap({ service, action, args, confirm });
             setSent({ args, result });
           });
           if (!succeeded) {

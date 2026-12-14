@@ -13,7 +13,7 @@ import {
   SunDim,
 } from "lucide-react";
 
-import { type LightButton, lightApiLightPost } from "@/api/generated";
+import { type LightButton, postLight } from "@/api/generated";
 import { Button, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf } from "@/lib/records";
@@ -46,7 +46,7 @@ export function LightPanel() {
 
   const press = (button: LightButton) => {
     const { label } = LIGHT_BUTTONS[button];
-    return operation.send(() => lightApiLightPost({ button }), `「${label}」を送りました`, label);
+    return operation.send(() => postLight({ button }), `「${label}」を送りました`, label);
   };
 
   return (

@@ -1,16 +1,16 @@
 import {
-  getMuteApiMuteGet,
-  getVolumeApiVolumeGet,
-  healthApiHealthGet,
-  infoApiInfoGet,
-  mediaApiMediaGet,
-  positionApiPositionGet,
-  protocolInfoApiProtocolInfoGet,
-  remoteAlbumApiRemoteAlbumGet,
-  remoteButtonsApiRemoteButtonsGet,
-  remoteDeviceApiRemoteDeviceGet,
-  remoteVersionApiRemoteVersionGet,
-  transportApiTransportGet,
+  getHealth,
+  getInfo,
+  getMedia,
+  getMute,
+  getPosition,
+  getProtocolInfo,
+  getRemoteAlbum,
+  getRemoteButtons,
+  getRemoteDevice,
+  getRemoteVersion,
+  getTransport,
+  getVolume,
 } from "@/api/generated";
 import { AppInfoPanel } from "@/components/device/AppInfoPanel";
 import { DiscoverPanel } from "@/components/device/DiscoverPanel";
@@ -22,51 +22,51 @@ import { useHydrated } from "@/hooks/useHydrated";
 const QUERIES = [
   {
     title: "このサーバーの状態",
-    load: (signal: AbortSignal) => healthApiHealthGet({ signal }),
+    load: (signal: AbortSignal) => getHealth({ signal }),
   },
   {
     title: "機器の情報 (UPnP)",
-    load: (signal: AbortSignal) => infoApiInfoGet({ signal }),
+    load: (signal: AbortSignal) => getInfo({ signal }),
   },
   {
     title: "機種・OS・ストレージ",
-    load: (signal: AbortSignal) => remoteVersionApiRemoteVersionGet({ signal }),
+    load: (signal: AbortSignal) => getRemoteVersion({ signal }),
   },
   {
     title: "前面のアプリ",
-    load: (signal: AbortSignal) => remoteDeviceApiRemoteDeviceGet({ signal }),
+    load: (signal: AbortSignal) => getRemoteDevice({ signal }),
   },
   {
     title: "フォトメモリー",
-    load: (signal: AbortSignal) => remoteAlbumApiRemoteAlbumGet({ signal }),
+    load: (signal: AbortSignal) => getRemoteAlbum({ signal }),
   },
   {
     title: "再生の状態 (AVTransport)",
-    load: (signal: AbortSignal) => transportApiTransportGet({ signal }),
+    load: (signal: AbortSignal) => getTransport({ signal }),
   },
   {
     title: "音量",
-    load: (signal: AbortSignal) => getVolumeApiVolumeGet({ signal }),
+    load: (signal: AbortSignal) => getVolume({ signal }),
   },
   {
     title: "ミュート",
-    load: (signal: AbortSignal) => getMuteApiMuteGet({ signal }),
+    load: (signal: AbortSignal) => getMute({ signal }),
   },
   {
     title: "再生位置",
-    load: (signal: AbortSignal) => positionApiPositionGet({ signal }),
+    load: (signal: AbortSignal) => getPosition({ signal }),
   },
   {
     title: "読み込んでいるメディア",
-    load: (signal: AbortSignal) => mediaApiMediaGet({ signal }),
+    load: (signal: AbortSignal) => getMedia({ signal }),
   },
   {
     title: "再生できる形式 (protocolInfo)",
-    load: (signal: AbortSignal) => protocolInfoApiProtocolInfoGet({ signal }),
+    load: (signal: AbortSignal) => getProtocolInfo({ signal }),
   },
   {
     title: "API が受け付けるボタン名",
-    load: (signal: AbortSignal) => remoteButtonsApiRemoteButtonsGet({ signal }),
+    load: (signal: AbortSignal) => getRemoteButtons({ signal }),
   },
 ];
 

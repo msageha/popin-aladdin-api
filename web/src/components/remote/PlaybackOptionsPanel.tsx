@@ -1,7 +1,7 @@
 import { Clock } from "lucide-react";
 import { useState } from "react";
 
-import { type PlayMode, playModeApiPlayModePost, seekApiSeekPost } from "@/api/generated";
+import { type PlayMode, postPlayMode, postSeek } from "@/api/generated";
 import { Button, Field, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf, isKeyOf } from "@/lib/records";
@@ -41,11 +41,7 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
         onSubmit={(event) => {
           event.preventDefault();
           const position = Number(minutes) * 60 + Number(seconds);
-          send(
-            () => seekApiSeekPost({ seconds: position }),
-            "再生位置を移動しました",
-            "この位置へ移動",
-          );
+          send(() => postSeek({ seconds: position }), "再生位置を移動しました", "この位置へ移動");
         }}
       >
         <Field label="分" className="w-24">
@@ -81,7 +77,7 @@ export function PlaybackOptionsPanel({ onChanged }: { onChanged: () => void }) {
         onSubmit={(event) => {
           event.preventDefault();
           send(
-            () => playModeApiPlayModePost({ mode }),
+            () => postPlayMode({ mode }),
             `「${PLAY_MODE_LABEL[mode]}」にしました`,
             "くり返しの設定",
           );

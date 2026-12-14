@@ -1,12 +1,12 @@
 import { MonitorPlay, Pause, Play, RefreshCw, SkipBack, SkipForward, Square } from "lucide-react";
 
 import {
-  nextTrackApiNextPost,
-  pauseApiPausePost,
-  playApiPlayPost,
-  previousTrackApiPreviousPost,
+  postNext,
+  postPause,
+  postPlay,
+  postPrevious,
+  postStop,
   type RendererStatus,
-  stopApiStopPost,
 } from "@/api/generated";
 import { VolumeControl } from "@/components/remote/VolumeControl";
 import { Button, Disclosure, Panel } from "@/components/ui";
@@ -75,14 +75,14 @@ function mediaName(uri: string | null): string | null {
 }
 
 const PLAYBACK_ACTIONS = [
-  { call: playApiPlayPost, label: "再生", icon: Play },
-  { call: pauseApiPausePost, label: "一時停止", icon: Pause },
-  { call: stopApiStopPost, label: "停止", icon: Square },
+  { call: postPlay, label: "再生", icon: Play },
+  { call: postPause, label: "一時停止", icon: Pause },
+  { call: postStop, label: "停止", icon: Square },
 ] as const;
 
 const TRACK_ACTIONS = [
-  { call: previousTrackApiPreviousPost, label: "前へ", icon: SkipBack },
-  { call: nextTrackApiNextPost, label: "次へ", icon: SkipForward },
+  { call: postPrevious, label: "前へ", icon: SkipBack },
+  { call: postNext, label: "次へ", icon: SkipForward },
 ] as const;
 
 type TransportAction = (typeof PLAYBACK_ACTIONS)[number] | (typeof TRACK_ACTIONS)[number];
@@ -186,7 +186,7 @@ export function NowPlayingPanel({
         {PLAYBACK_ACTIONS.map((action) => (
           <Button
             key={action.label}
-            variant={action.call === playApiPlayPost ? "primary" : "default"}
+            variant={action.call === postPlay ? "primary" : "default"}
             icon={action.icon}
             shape="compact"
             onClick={() => send(action)}

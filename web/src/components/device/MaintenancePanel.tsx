@@ -1,4 +1,4 @@
-import { freeMemoryApiMemoryFreePost, remotePingApiRemotePingPost } from "@/api/generated";
+import { postMemoryFree, postRemotePing } from "@/api/generated";
 import { Button, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 
@@ -14,16 +14,14 @@ export function MaintenancePanel() {
       <div className="flex flex-wrap gap-2">
         <Button
           disabled={operation.pending}
-          onClick={() => send(remotePingApiRemotePingPost, "デバイスが応答しました", "接続を確認")}
+          onClick={() => send(postRemotePing, "デバイスが応答しました", "接続を確認")}
         >
           接続を確認
         </Button>
         <Button
           disabled={operation.pending}
           // メモリの解放はデバイスの応答を待たずに送るので、送ったことだけを伝える。
-          onClick={() =>
-            send(freeMemoryApiMemoryFreePost, "メモリを解放する指示を送りました", "メモリを解放")
-          }
+          onClick={() => send(postMemoryFree, "メモリを解放する指示を送りました", "メモリを解放")}
         >
           メモリを解放
         </Button>

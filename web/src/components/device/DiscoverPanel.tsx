@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { type DiscoveredDevice, discoverApiDiscoverGet } from "@/api/generated";
+import { type DiscoveredDevice, getDiscover } from "@/api/generated";
 import { Button, Panel, ResultTable } from "@/components/ui";
 import { useQuery } from "@/hooks/useQuery";
 import { INPUT_CLASS } from "@/lib/styles";
@@ -23,7 +23,7 @@ export function DiscoverPanel() {
         className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          query.run((signal) => discoverApiDiscoverGet({ wait }, { signal }));
+          query.run((signal) => getDiscover({ wait }, { signal }));
         }}
       >
         <label className="flex items-center gap-2 whitespace-nowrap">

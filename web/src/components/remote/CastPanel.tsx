@@ -2,7 +2,7 @@ import { Film } from "lucide-react";
 import { useState } from "react";
 
 import { ApiError } from "@/api/client";
-import { castApiCastPost } from "@/api/generated";
+import { postCast } from "@/api/generated";
 import { Button, Disclosure, Field, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { entriesOf, isKeyOf } from "@/lib/records";
@@ -46,7 +46,7 @@ export function CastPanel({ onChanged }: { onChanged: () => void }) {
           await operation.send(
             async () => {
               try {
-                return await castApiCastPost({
+                return await postCast({
                   uri,
                   upnp_class: mediaClass,
                   autoplay: playNow,

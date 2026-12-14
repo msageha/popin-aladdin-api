@@ -69,28 +69,33 @@ export class ApiError extends Error {
 /**
  * orval が生成する API の関数 (`generated.ts`) が要求を送る fetch。成功の応答の本文を返し、失敗は画面に出せる文言の
  * `ApiError` にする。呼び出し側の中止と時間切れの両方で打ち切る。AbortSignal.any は Safari 17.4 より前に無いので、
- * 手で合成する。
+ * 手で合成する。時間切れかは、fetch が投げる例外の種類ではなくタイマーが打ち切ったかで決める (本文を読む途中の中止を
+ * AbortError で返すブラウザがある)。
  */
 export async function fetcher<T>(url: string, init: RequestInit): Promise<T> {
   const controller = new AbortController();
   const { signal } = init;
+  if (signal?.aborted === true) {
+    controller.abort(signal.reason);
+  }
   // 照会は同じ signal を画面を離れるまで使い回すので、終わった要求の listener は外す。
   const listening = new AbortController();
   signal?.addEventListener("abort", () => controller.abort(signal.reason), {
     once: true,
     signal: listening.signal,
   });
-  const timer = setTimeout(
-    () => controller.abort(new DOMException("API request timed out", "TimeoutError")),
-    TIMEOUT_MS,
-  );
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    // 呼び出し側が先に中止していたら、その中止として扱う。
+    timedOut = !controller.signal.aborted;
+    controller.abort();
+  }, TIMEOUT_MS);
   let response: Response;
   let text: string;
   try {
     response = await fetch(url, { ...init, signal: controller.signal });
     text = await response.text();
   } catch (cause) {
-    const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
     throw new ApiError(
       timedOut
         ? "API サーバーが時間内に応答しませんでした"
