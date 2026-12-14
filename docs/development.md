@@ -14,7 +14,7 @@ api/
   .python-version      Python の minor
   src/               トップレベルの名前で import する (`from aladdin import ...`。`src.` は付けない)。パッケージとしてはビルドしない
     settings.py        環境変数の設定 (pydantic-settings)
-    main.py            FastAPI アプリ、lifespan、埋め込みと別の origin からの書き込みを拒む middleware、aladdin 層の例外 → HTTP status
+    main.py            FastAPI アプリ、lifespan、セキュリティヘッダと別の origin からの書き込みの拒否の middleware、aladdin 層の例外 → HTTP status
     api/               FastAPI ルーター
       renderer.py      再生・音量・キャスト・SOAP パススルー
       remote.py        ライト・キー・文字入力・音声・deeplink・デバイス情報・スクリーンショット・電源・発見
