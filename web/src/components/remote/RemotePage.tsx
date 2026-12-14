@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { api, type Schemas, unwrap } from "@/api/client";
+import { type RendererStatus, statusApiStatusGet } from "@/api/generated";
 import { CapturePanel } from "@/components/remote/CapturePanel";
 import { CastPanel } from "@/components/remote/CastPanel";
 import { DeeplinkPanel } from "@/components/remote/DeeplinkPanel";
@@ -22,7 +22,7 @@ export function RemotePage() {
   const moreActionsId = useId();
   // React が動き出すまでは操作させない (その間にフォームを送ると、ページが読み直されて入力が消える)。
   const hydrated = useHydrated();
-  const status = useQuery<Schemas["RendererStatus"]>();
+  const status = useQuery<RendererStatus>();
   const { run } = status;
   const scheduledReload = useRef<Promise<void> | null>(null);
   // 取り直しを予約してから結果を見せるまでの数。待っている間も、古い状態で操作させない (ミュートの切り替えなど)。
@@ -36,7 +36,7 @@ export function RemotePage() {
         await operationsSettled();
         // ここから後に頼まれた取り直しは、この照会の後に終わった操作の結果を見せるため、別に取る。
         scheduledReload.current = null;
-        await run((signal) => unwrap(api.GET("/api/status", { signal })));
+        await run((signal) => statusApiStatusGet({ signal }));
       } finally {
         setReloading((count) => count - 1);
       }

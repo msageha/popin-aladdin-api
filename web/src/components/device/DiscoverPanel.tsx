@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { api, type Schemas, unwrap } from "@/api/client";
+import { type DiscoveredDevice, discoverApiDiscoverGet } from "@/api/generated";
 import { Button, Panel, ResultTable } from "@/components/ui";
 import { useQuery } from "@/hooks/useQuery";
 import { INPUT_CLASS } from "@/lib/styles";
@@ -10,7 +10,7 @@ const DEFAULT_WAIT_SECONDS = 3;
 
 /** API サーバーの LAN にブロードキャストして、応答した Aladdin を一覧する。接続先の設定には依存しない。 */
 export function DiscoverPanel() {
-  const query = useQuery<Schemas["DiscoveredDevice"][]>();
+  const query = useQuery<DiscoveredDevice[]>();
   const [wait, setWait] = useState(DEFAULT_WAIT_SECONDS);
 
   return (
@@ -23,9 +23,7 @@ export function DiscoverPanel() {
         className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          query.run((signal) =>
-            unwrap(api.GET("/api/discover", { params: { query: { wait } }, signal })),
-          );
+          query.run((signal) => discoverApiDiscoverGet({ wait }, { signal }));
         }}
       >
         <label className="flex items-center gap-2 whitespace-nowrap">

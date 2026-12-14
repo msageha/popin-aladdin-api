@@ -1,6 +1,13 @@
 import { MonitorPlay, Pause, Play, RefreshCw, SkipBack, SkipForward, Square } from "lucide-react";
 
-import { api, type Schemas, unwrap } from "@/api/client";
+import {
+  nextTrackApiNextPost,
+  pauseApiPausePost,
+  playApiPlayPost,
+  previousTrackApiPreviousPost,
+  type RendererStatus,
+  stopApiStopPost,
+} from "@/api/generated";
 import { VolumeControl } from "@/components/remote/VolumeControl";
 import { Button, Disclosure, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
@@ -68,14 +75,14 @@ function mediaName(uri: string | null): string | null {
 }
 
 const PLAYBACK_ACTIONS = [
-  { path: "/api/play", label: "再生", icon: Play },
-  { path: "/api/pause", label: "一時停止", icon: Pause },
-  { path: "/api/stop", label: "停止", icon: Square },
+  { call: playApiPlayPost, label: "再生", icon: Play },
+  { call: pauseApiPausePost, label: "一時停止", icon: Pause },
+  { call: stopApiStopPost, label: "停止", icon: Square },
 ] as const;
 
 const TRACK_ACTIONS = [
-  { path: "/api/previous", label: "前へ", icon: SkipBack },
-  { path: "/api/next", label: "次へ", icon: SkipForward },
+  { call: previousTrackApiPreviousPost, label: "前へ", icon: SkipBack },
+  { call: nextTrackApiNextPost, label: "次へ", icon: SkipForward },
 ] as const;
 
 type TransportAction = (typeof PLAYBACK_ACTIONS)[number] | (typeof TRACK_ACTIONS)[number];
@@ -92,15 +99,15 @@ export function NowPlayingPanel({
   pending,
   onReload,
 }: {
-  status: Schemas["RendererStatus"] | undefined;
+  status: RendererStatus | undefined;
   error: string | null;
   pending: boolean;
   onReload: () => Promise<unknown>;
 }) {
   const operation = useOperation();
 
-  const send = async ({ path, label }: TransportAction) => {
-    await operation.send(() => unwrap(api.POST(path)), `「${label}」を送りました`, label);
+  const send = async ({ call, label }: TransportAction) => {
+    await operation.send(() => call(), `「${label}」を送りました`, label);
     await onReload();
   };
 
@@ -178,8 +185,8 @@ export function NowPlayingPanel({
       <div className="grid grid-cols-3 gap-2">
         {PLAYBACK_ACTIONS.map((action) => (
           <Button
-            key={action.path}
-            variant={action.path === "/api/play" ? "primary" : "default"}
+            key={action.label}
+            variant={action.call === playApiPlayPost ? "primary" : "default"}
             icon={action.icon}
             shape="compact"
             onClick={() => send(action)}
@@ -190,7 +197,12 @@ export function NowPlayingPanel({
       </div>
       <div className="grid grid-cols-2 gap-2">
         {TRACK_ACTIONS.map((action) => (
-          <Button key={action.path} icon={action.icon} shape="compact" onClick={() => send(action)}>
+          <Button
+            key={action.label}
+            icon={action.icon}
+            shape="compact"
+            onClick={() => send(action)}
+          >
             {action.label}
           </Button>
         ))}

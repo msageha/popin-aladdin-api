@@ -1,7 +1,7 @@
 import { Power } from "lucide-react";
 import { useState } from "react";
 
-import { api, unwrap } from "@/api/client";
+import { powerOffApiPowerOffPost } from "@/api/generated";
 import { Button, ConfirmDialog, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 
@@ -35,7 +35,7 @@ export function PowerPanel() {
         onConfirm={() => {
           setConfirming(false);
           operation.send(
-            () => unwrap(api.POST("/api/power/off", { body: { confirm: true } })),
+            () => powerOffApiPowerOffPost({ confirm: true }),
             // 電源断はデバイスの応答を待たずに送るので、送ったことだけを伝える。
             "電源を切る指示を送りました",
           );

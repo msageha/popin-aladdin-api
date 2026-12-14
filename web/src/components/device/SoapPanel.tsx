@@ -1,13 +1,13 @@
 import { useId, useState } from "react";
 
-import { api, type Schemas, unwrap } from "@/api/client";
+import { type SoapRequest, soapApiSoapPost } from "@/api/generated";
 import { Button, Panel, ResultTable } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { INPUT_CLASS } from "@/lib/styles";
 
 const SERVICES = ["AVTransport", "RenderingControl", "ConnectionManager"];
 
-type SoapArgs = Schemas["SoapRequest"]["args"];
+type SoapArgs = SoapRequest["args"];
 type SoapValue = NonNullable<SoapArgs>[string];
 
 function isSoapValue(value: unknown): value is SoapValue {
@@ -78,9 +78,7 @@ export function SoapPanel() {
           // 状態を変えるアクションの確認は、この送信だけに使い、次の送信に持ち越さない。
           setConfirm(false);
           const succeeded = await operation.send(async () => {
-            const result = await unwrap(
-              api.POST("/api/soap", { body: { service, action, args, confirm } }),
-            );
+            const result = await soapApiSoapPost({ service, action, args, confirm });
             setSent({ args, result });
           });
           if (!succeeded) {

@@ -1,7 +1,7 @@
 import { AppWindow } from "lucide-react";
 import { useState } from "react";
 
-import { api, unwrap } from "@/api/client";
+import { deeplinkApiDeeplinkPost } from "@/api/generated";
 import { Button, Field, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { INPUT_CLASS } from "@/lib/styles";
@@ -24,10 +24,7 @@ export function DeeplinkPanel() {
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          operation.send(
-            () => unwrap(api.POST("/api/deeplink", { body: { url } })),
-            "アプリを開く指示を送りました",
-          );
+          operation.send(() => deeplinkApiDeeplinkPost({ url }), "アプリを開く指示を送りました");
         }}
       >
         <Field label="アドレス" className="min-w-0 flex-1">

@@ -1,7 +1,7 @@
 import { Keyboard, Mic, Send } from "lucide-react";
 import { useState } from "react";
 
-import { api, unwrap } from "@/api/client";
+import { keyboardApiKeyboardPost, type TextRequest, voiceApiVoicePost } from "@/api/generated";
 import { Button, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 import { INPUT_CLASS } from "@/lib/styles";
@@ -11,11 +11,13 @@ export function TextPanel() {
   const operation = useOperation();
   const [text, setText] = useState("");
 
-  const send = async (path: "/api/keyboard" | "/api/voice", message: string, label: string) => {
+  const send = async (
+    call: (body: TextRequest) => Promise<unknown>,
+    message: string,
+    label: string,
+  ) => {
     const sent = text;
-    if (
-      await operation.send(() => unwrap(api.POST(path, { body: { text: sent } })), message, label)
-    ) {
+    if (await operation.send(() => call({ text: sent }), message, label)) {
       // 応答を待つ間に書き足した文字は、まだ送っていないので残す。
       setText((current) => (current === sent ? "" : current));
     }
@@ -33,7 +35,7 @@ export function TextPanel() {
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          send("/api/keyboard", "文字を送りました", "送る");
+          send(keyboardApiKeyboardPost, "文字を送りました", "送る");
         }}
       >
         {/* 貼り付けた改行もそのまま送れるよう、1 行の input ではなく textarea にする。 */}
@@ -54,7 +56,9 @@ export function TextPanel() {
             icon={Mic}
             disabled={operation.pending || text === ""}
             title="話しかけたときと同じように、書いた文字を音声の指示として送ります"
-            onClick={() => send("/api/voice", "音声の指示として送りました", "音声の指示として送る")}
+            onClick={() =>
+              send(voiceApiVoicePost, "音声の指示として送りました", "音声の指示として送る")
+            }
           >
             音声の指示として送る
           </Button>

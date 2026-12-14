@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { api, type Schemas, unwrap } from "@/api/client";
+import { type RemoteAppInfo, remoteAppInfoApiRemoteAppsPackageGet } from "@/api/generated";
 import { Button, Panel, ResultTable } from "@/components/ui";
 import { useQuery } from "@/hooks/useQuery";
 import { INPUT_CLASS } from "@/lib/styles";
@@ -8,7 +8,7 @@ import { INPUT_CLASS } from "@/lib/styles";
 /** Android の package 名で、アプリがインストールされているかと版を調べる。 */
 export function AppInfoPanel() {
   // 照会中に入力欄を書き換えても取り違えないよう、結果は照会した package 名と組で持つ。
-  const query = useQuery<{ queried: string; info: Schemas["RemoteAppInfo"] }>();
+  const query = useQuery<{ queried: string; info: RemoteAppInfo }>();
   const [packageName, setPackageName] = useState("");
 
   return (
@@ -24,12 +24,7 @@ export function AppInfoPanel() {
           const queried = packageName;
           query.run(async (signal) => ({
             queried,
-            info: await unwrap(
-              api.GET("/api/remote/apps/{package}", {
-                params: { path: { package: queried } },
-                signal,
-              }),
-            ),
+            info: await remoteAppInfoApiRemoteAppsPackageGet(queried, { signal }),
           }));
         }}
       >

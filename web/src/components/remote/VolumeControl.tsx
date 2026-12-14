@@ -1,7 +1,12 @@
 import { Minus, Plus, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { api, type Schemas, unwrap } from "@/api/client";
+import {
+  adjustVolumeApiVolumeAdjustPost,
+  type RendererStatus,
+  setMuteApiMutePost,
+  setVolumeApiVolumePost,
+} from "@/api/generated";
 import { Button } from "@/components/ui";
 import type { Operation } from "@/hooks/useOperation";
 
@@ -21,7 +26,7 @@ export function VolumeControl({
   operation,
   onChanged,
 }: {
-  status: Schemas["RendererStatus"] | undefined;
+  status: RendererStatus | undefined;
   statusPending: boolean;
   operation: Operation;
   onChanged: () => Promise<unknown>;
@@ -44,7 +49,7 @@ export function VolumeControl({
     }
     sendingEdit.current = edit;
     await operation.send(
-      () => unwrap(api.POST("/api/volume", { body: { volume } })),
+      () => setVolumeApiVolumePost({ volume }),
       `音量を ${volume} にしました`,
       `音量を ${volume} にする`,
     );
@@ -77,7 +82,7 @@ export function VolumeControl({
   // 今の音量からの足し引きは、API が取得から設定までを、ほかの操作を挟まずに行う。
   const step = async (delta: number) => {
     await operation.send(
-      () => unwrap(api.POST("/api/volume/adjust", { body: { delta } })),
+      () => adjustVolumeApiVolumeAdjustPost({ delta }),
       ({ previous, volume }) => {
         if (volume === previous) {
           return delta > 0 ? "音量は最大です" : "音量は最小です";
@@ -91,7 +96,7 @@ export function VolumeControl({
 
   const toggleMute = async (next: boolean) => {
     await operation.send(
-      () => unwrap(api.POST("/api/mute", { body: { mute: next } })),
+      () => setMuteApiMutePost({ mute: next }),
       next ? "ミュートにしました" : "ミュートを解除しました",
       next ? "ミュート" : "ミュートの解除",
     );

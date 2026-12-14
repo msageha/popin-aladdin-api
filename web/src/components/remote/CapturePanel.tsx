@@ -1,7 +1,7 @@
 import { Camera } from "lucide-react";
 import { useState } from "react";
 
-import { api, unwrap } from "@/api/client";
+import { captureApiCapturePost } from "@/api/generated";
 import { Button, Panel } from "@/components/ui";
 import { useOperation } from "@/hooks/useOperation";
 
@@ -14,7 +14,8 @@ export function CapturePanel() {
   const capture = async () => {
     // 失敗したら前の撮影の画像を消し、今の画面と取り違えさせない。
     const succeeded = await operation.send(async () => {
-      const { image_url: captured } = await unwrap(api.POST("/api/capture"));
+      const { image_url: captured } = await captureApiCapturePost();
+      // biome-ignore lint/suspicious/noUnnecessaryConditions: 応答は任意のキーの object で image_url を持つとは限らず、tsconfig の noUncheckedIndexedAccess で captured は string | undefined になる。biome の型推論はこの設定を考慮しない。
       if (captured === undefined) {
         throw new Error("API の応答に image_url がありません");
       }
