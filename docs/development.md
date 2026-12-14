@@ -83,7 +83,7 @@ web/
   astro.config.mjs     base (/static)・CSP・dev サーバーの /api の proxy
   biome.jsonc          lint と整形 (biome)。JSON・YAML は dprint が整形する
   src/
-    pages/             index.astro (リモコン)・device.astro (くわしい情報: 接続の確認と診断)
+    pages/             index.astro (リモコン)・device.astro (くわしい情報: 接続の確認と診断)と、API の /docs (Swagger UI) が読む swagger-ui-dist の配布物 (swagger-ui/[file].ts)
     layouts/           共通のヘッダー
     components/        remote/・device/ がページごとのパネル、ui.tsx が共通の部品
     hooks/useQuery.ts  状態を変えない照会の結果・失敗・送信中の状態
