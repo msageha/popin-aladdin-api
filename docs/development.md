@@ -14,13 +14,14 @@ api/
   .python-version      Python の minor
   src/               トップレベルの名前で import する (`from aladdin import ...`。`src.` は付けない)。パッケージとしてはビルドしない
     settings.py        環境変数の設定 (pydantic-settings)
-    main.py            FastAPI アプリ、lifespan、aladdin 層の例外 → HTTP status、Web UI の配信
+    main.py            FastAPI アプリ、lifespan、埋め込みと別の origin からの書き込みを拒む middleware、aladdin 層の例外 → HTTP status
     api/               FastAPI ルーター
       renderer.py      再生・音量・キャスト・SOAP パススルー
       remote.py        ライト・キー・文字入力・音声・deeplink・デバイス情報・スクリーンショット・電源・発見
       system.py        /health
       schemas.py       リクエストモデル
       deps.py          依存性注入と直列化ロック
+      web.py           Web UI の build の結果 (static/) の配信
       static/          mise run build-web が置く Web UI の build の結果 (追跡しない)
     aladdin/           デバイス制御層 (FastAPI に依存しない async のクライアント)
       renderer.py      UPnP/DLNA MediaRenderer クライアント (httpx)
@@ -56,16 +57,16 @@ flowchart LR
 
 `pyproject.toml` の `[tool.importlinter]` が、次の向きの依存だけを許します (`mise run lint` で検査)。
 
-| 範囲                        | 上の層 → 下の層                                          |
-| --------------------------- | -------------------------------------------------------- |
-| `api`・`aladdin` (src 直下) | `api` → `aladdin`                                        |
-| `api`                       | `remote` \| `renderer` \| `system` → `deps` \| `schemas` |
-| `aladdin`                   | `remote` \| `renderer` → `upnp` → `errors` \| `models`   |
+| 範囲                        | 上の層 → 下の層                                                   |
+| --------------------------- | ----------------------------------------------------------------- |
+| `api`・`aladdin` (src 直下) | `api` → `aladdin`                                                 |
+| `api`                       | `remote` \| `renderer` \| `system` \| `web` → `deps` \| `schemas` |
+| `aladdin`                   | `remote` \| `renderer` → `upnp` → `errors` \| `models`            |
 
 - 上の層は途中の層を飛ばして import でき、`|` で並べた同じ層のモジュールどうしは import できません。
 - `aladdin` は `main`・`settings` を、`api` は `main` を import しません。`main.py` と `settings.py` は package ではないので、それ自身の import は検査されません。
 - `api`・`aladdin` の直下にモジュールを足したら、契約の `layers` にも足します (`exhaustive = true` なので、足さないと失敗します)。
-- 外部パッケージを直接 import できるのは、fastapi が `api` (と検査の外の `main`)、httpx が `aladdin.renderer` だけで、`api`・`aladdin` は pydantic_settings を import しません。
+- 外部パッケージを直接 import できるのは、fastapi・starlette が `api` (と検査の外の `main`)、httpx が `aladdin.renderer` だけで、`api`・`aladdin` は pydantic_settings を import しません。
 
 ### 直列化
 
