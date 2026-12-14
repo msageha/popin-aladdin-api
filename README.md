@@ -44,7 +44,7 @@ flowchart LR
 
 ## 起動
 
-Web UI を build してから、API サーバーを起動します。Web UI を使わないなら `mise run build-web` は要りません。
+Web UI を build してから、API サーバーを起動します。Web UI と Swagger UI (`/docs`) を使わないなら `mise run build-web` は要りません。
 
 ```bash
 mise run build-web
