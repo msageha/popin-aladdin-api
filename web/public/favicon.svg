@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <title>popIn Aladdin</title>
   <rect width="32" height="32" rx="7" fill="#2563eb"/>
-  <path d="M5 11h22a11 11 0 0 1-22 0z" fill="#fff"/>
-  <circle cx="16" cy="16" r="3" fill="#1e3a8a"/>
+  <path d="M8 4h16a8 4 0 0 1-16 0z" fill="#fff"/>
+  <path d="M14 9h4l8 9H6z" fill="#fff" fill-opacity=".4"/>
+  <rect x="4" y="17" width="24" height="11" rx="2" fill="#fff"/>
+  <path d="M14 19.5v6l5-3z" fill="#2563eb"/>
 </svg>
