@@ -132,7 +132,13 @@ class _Handler(BaseHTTPRequestHandler):
         from_pixela = _PIXELA_USER_AGENT in self.headers.get("User-Agent", "")
         if from_pixela and _opening.acquire(blocking=False):
             # Pixela のアプリが退くのを待つ間、その接続への応答を止めない
-            threading.Thread(target=_open_url, daemon=True).start()
+            try:
+                threading.Thread(target=_open_url, daemon=True).start()
+            except RuntimeError:
+                # lock を解放するのは起動した _open_url なので、起動できなければここで解放する。
+                # 解放しないと、以後の接続で URL を開かなくなる
+                _opening.release()
+                raise
         if self.path != DESCRIPTION_PATH:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
