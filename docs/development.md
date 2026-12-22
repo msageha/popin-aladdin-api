@@ -29,6 +29,10 @@ api/
       upnp.py          SOAP / device description / DIDL-Lite の純粋関数
       models.py        列挙型 (PlayMode / LightButton / ProjectorKey) と応答モデル
       errors.py        AladdinError / AladdinConnectionError / AladdinSoapError
+    tv_launcher/       「テレビ」アプリから URL を開く、API サーバーとは別のプロセス (`python -m tv_launcher`)
+      server.py        Xit AirBox の device description の配信と、Pixela のアプリの接続を合図に URL を開く処理
+      ssdp.py          SSDP の告知と検索への応答
+      settings.py      このプロセスの環境変数の設定 (pydantic-settings)
   tests/               機能ごとの e2e テストと、fake のデバイス・API サーバーの起動 (harness.py)
 ```
 
@@ -62,10 +66,11 @@ flowchart LR
 | `api`・`aladdin` (src 直下) | `api` → `aladdin`                                                 |
 | `api`                       | `remote` \| `renderer` \| `system` \| `web` → `deps` \| `schemas` |
 | `aladdin`                   | `remote` \| `renderer` → `upnp` → `errors` \| `models`            |
+| `tv_launcher`               | `__main__` → `ssdp` → `server` → `settings`                       |
 
 - 上の層は途中の層を飛ばして import でき、`|` で並べた同じ層のモジュールどうしは import できません。
-- `aladdin` は `main`・`settings` を、`api` は `main` を import しません。`main.py` と `settings.py` は package ではないので、それ自身の import は検査されません。
-- `api`・`aladdin` の直下にモジュールを足したら、契約の `layers` にも足します (`exhaustive = true` なので、足さないと失敗します)。
+- `aladdin` は `main`・`settings` を、`api` は `main` を import しません。`tv_launcher` は別のプロセスで、デバイスへは API サーバーの HTTP を通して触るので、`api`・`aladdin`・`main`・`settings` を import しません。`main.py` と `settings.py` は package ではないので、それ自身の import は検査されません。
+- `api`・`aladdin`・`tv_launcher` の直下にモジュールを足したら、契約の `layers` にも足します (`exhaustive = true` なので、足さないと失敗します)。
 - 外部パッケージを直接 import できるのは、fastapi・starlette が `api` (と検査の外の `main`)、httpx が `aladdin.renderer` だけで、`api`・`aladdin` は pydantic_settings を import しません。
 
 ### 直列化

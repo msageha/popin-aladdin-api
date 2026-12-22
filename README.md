@@ -19,6 +19,7 @@ flowchart LR
 - リモコンのキー入力、文字入力、音声コマンド、アプリの起動
 - デバイス情報の取得、スクリーンショット、電源断、LAN 内のデバイスの発見
 - 上の操作をブラウザから行う Web UI
+- ホーム画面の「テレビ」アプリから、設定した URL を開く ([「テレビ」アプリから URL を開く](#テレビアプリから-url-を開く))
 
 > [!WARNING]
 > 認証はありません。LAN 内の誰でも操作できる前提で運用してください。
@@ -160,6 +161,58 @@ curl -X POST http://127.0.0.1:8000/api/deeplink -H 'Content-Type: application/js
 | 422    | リクエストが不正 (未知のボタン名・範囲外の音量・`"35"` や `true` を数値の項目に送るなどの型の違い・デバイスへ送る XML に入れられない制御文字)。`detail` には送った値を含めない |
 | 502    | デバイスがエラーや想定外の応答を返した。SOAP fault なら body に `fault_code` (SOAP faultcode) と `upnp_error_code` (UPnPError errorCode) を含む                                |
 | 504    | デバイスに接続できない・通信が途中で切れた・タイムアウトした。`/api/capture`・`/api/remote/device` では、UDP の応答が `TIMEOUT` 秒以内に届かない                               |
+
+## 「テレビ」アプリから URL を開く
+
+API サーバーとは別のプロセス `tv_launcher` を動かすと、popIn Aladdin のホーム画面の「テレビ」アプリから、設定した URL (Web ページ・アプリの deeplink) を開けます。
+
+「テレビ」アプリを開き、サーバーの一覧で「PIXELA Digital TV Tuner」を選びます。Pixela のアプリが起動して「アプリの起動に失敗しました」と出た後、数秒で設定した URL が開きます。
+
+「テレビ」アプリは、ピクセラのワイヤレスチューナー Xit AirBox を選ぶと Pixela のアプリを起動します。`tv_launcher` は Xit AirBox を装って LAN に告知し (SSDP)、Pixela のアプリが接続してきたら、そのアプリが前面に出てから退くのを API サーバーの `/api/remote/device` で確かめ、`/api/deeplink` で URL を開きます。Pixela のアプリは Xit AirBox との pairing に失敗して終わり、その後に URL が前面に出ます。30 秒たっても Pixela のアプリが退かなければ、URL は開きません (開いても Pixela のアプリが終わった後に隠れるため)。
+
+```mermaid
+sequenceDiagram
+    participant tv as 「テレビ」アプリ
+    participant px as Pixela のアプリ
+    participant l as tv_launcher
+    participant api as API サーバー
+    l -->> tv: SSDP で Xit AirBox を告知・検索に応答
+    tv ->> px: Xit AirBox を選ぶと起動
+    px ->> l: device description を取得
+    loop Pixela のアプリが前面から退くまで (最長 30 秒)
+        l ->> api: GET /api/remote/device
+    end
+    px -->> tv: pairing に失敗して戻る
+    l ->> api: POST /api/deeplink (TV_LAUNCHER_URL)
+```
+
+SSDP の multicast を送受信するので、`tv_launcher` はホストの network で動かします。API サーバーと同じイメージを、コマンドを変えて起動します。
+
+```yaml
+services:
+  popin-aladdin-tv-launcher:
+    image: popin-aladdin-api:latest
+    command: [python, -m, tv_launcher]
+    network_mode: host
+    environment:
+      TV_LAUNCHER_URL: https://example.com/
+      TV_LAUNCHER_HOST_IP: 192.168.1.10
+      TV_LAUNCHER_API_URL: http://127.0.0.1:8000/api
+      POPIN_ALADDIN_HOST: 192.168.1.20
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+```
+
+| 変数                  | 既定値                      | 説明                                                                                                                                          |
+| --------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TV_LAUNCHER_URL`     | (必須)                      | 開く URL。`/api/deeplink` の `url` と同じく、アプリの URL scheme や intent も渡せる                                                           |
+| `TV_LAUNCHER_HOST_IP` | (必須)                      | `tv_launcher` が動くホストの、プロジェクターから届く IPv4 アドレス。SSDP を送受信する interface と、告知する device description の URL に使う |
+| `TV_LAUNCHER_API_URL` | `http://127.0.0.1:8000/api` | API サーバーの URL (`/api` まで)。ホストの network から届くアドレスにする                                                                     |
+| `POPIN_ALADDIN_HOST`  | (必須)                      | API サーバーと同じデバイス。接続元のアドレスで Pixela のアプリを見分けるので、ホスト名ではなく IPv4 アドレス (と、それを含む URL) に限る      |
+
+プロジェクターから `tv_launcher` への SSDP の検索 (1900/udp) と device description の取得 (50125/tcp) を、ホストの firewall で許可しておきます。
+URL を開くのはプロジェクターの IP アドレスからの接続だけで、LAN のほかの端末が 50125/tcp に接続しても画面は切り替わりません。
 
 ## 制約
 

@@ -130,12 +130,12 @@ ban-relative-imports = "all"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "__future__.annotations".msg = "annotations are evaluated lazily on Python 3.14 (PEP 649); do not import annotations from __future__"
 # api/ 直下から実行すると src.<module> でも import できてしまい、import-linter の層の検査をすり抜ける。
-"src".msg = "import from the top-level packages under src (api, aladdin, main, settings), not through src"
+"src".msg = "import from the top-level packages under src (api, aladdin, tv_launcher, main, settings), not through src"
 
 [tool.importlinter]
 # src 直下の main.py と settings.py は package ではないので root にできない。
 # aladdin から 2 つへの依存は、root の外のモジュールとして forbidden 契約で検査する。
-root_packages = ["api", "aladdin"]
+root_packages = ["api", "aladdin", "tv_launcher"]
 # 外部パッケージ (fastapi・starlette・httpx・pydantic_settings) の直接の import も、protected・forbidden 契約で検査する。
 include_external_packages = true
 
@@ -181,6 +181,24 @@ layers = [
 exhaustive = true
 
 [[tool.importlinter.contracts]]
+name = "tv_launcher は API サーバーとは別のプロセスで、デバイスへは API サーバーの HTTP を通して触る"
+type = "forbidden"
+source_modules = ["tv_launcher"]
+forbidden_modules = ["api", "aladdin", "main", "settings"]
+
+[[tool.importlinter.contracts]]
+name = "tv_launcher の層は起動 (__main__) から ssdp、server、settings へ一方向に依存する"
+type = "layers"
+containers = ["tv_launcher"]
+layers = [
+  "__main__",
+  "ssdp",
+  "server",
+  "settings",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
 name = "HTTP の framework を直接 import するのは api だけ (root の外の main は対象外)"
 type = "protected"
 protected_modules = ["fastapi", "starlette"]
@@ -193,7 +211,7 @@ protected_modules = ["httpx"]
 allowed_importers = ["aladdin.renderer"]
 
 [[tool.importlinter.contracts]]
-name = "環境変数の読み込みは root の外の settings だけが行う"
+name = "環境変数を読むのは root の外の settings (API サーバー) と tv_launcher.settings だけ"
 type = "forbidden"
 source_modules = ["api", "aladdin"]
 forbidden_modules = ["pydantic_settings"]
