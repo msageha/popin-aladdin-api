@@ -114,6 +114,9 @@ def _pixela_exited() -> bool:
 
 
 def _open_url() -> None:
+    # lock は起動した worker が取る。handler で取ると、worker を起動できなかったときに取られたまま残る
+    if not _opening.acquire(blocking=False):
+        return
     try:
         # Pixela のアプリは接続に失敗すると「テレビ」アプリへ戻るので、それより先に開くと
         # 「テレビ」アプリの下に隠れる
@@ -129,16 +132,9 @@ class _Handler(BaseHTTPRequestHandler):
     timeout = _REQUEST_TIMEOUT
 
     def _handle(self) -> None:
-        from_pixela = _PIXELA_USER_AGENT in self.headers.get("User-Agent", "")
-        if from_pixela and _opening.acquire(blocking=False):
+        if _PIXELA_USER_AGENT in self.headers.get("User-Agent", ""):
             # Pixela のアプリが退くのを待つ間、その接続への応答を止めない
-            try:
-                threading.Thread(target=_open_url, daemon=True).start()
-            except RuntimeError:
-                # lock を解放するのは起動した _open_url なので、起動できなければここで解放する。
-                # 解放しないと、以後の接続で URL を開かなくなる
-                _opening.release()
-                raise
+            threading.Thread(target=_open_url, daemon=True).start()
         if self.path != DESCRIPTION_PATH:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
