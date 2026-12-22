@@ -71,7 +71,7 @@ flowchart LR
 - 上の層は途中の層を飛ばして import でき、`|` で並べた同じ層のモジュールどうしは import できません。
 - `aladdin` は `main`・`settings` を、`api` は `main` を import しません。`tv_launcher` は別のプロセスで、デバイスへは API サーバーの HTTP を通して触るので、`api`・`aladdin`・`main`・`settings` を import しません。`main.py` と `settings.py` は package ではないので、それ自身の import は検査されません。
 - `api`・`aladdin`・`tv_launcher` の直下にモジュールを足したら、契約の `layers` にも足します (`exhaustive = true` なので、足さないと失敗します)。
-- 外部パッケージを直接 import できるのは、fastapi・starlette が `api` (と検査の外の `main`)、httpx が `aladdin.renderer` だけで、`api`・`aladdin` は pydantic_settings を import しません。
+- 外部パッケージを直接 import できるのは、fastapi・starlette が `api` (と検査の外の `main`)、httpx が `aladdin.renderer` と `tv_launcher.server`、pydantic_settings が `tv_launcher.settings` (と検査の外の `settings`) だけです。
 
 ### 直列化
 

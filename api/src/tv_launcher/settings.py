@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     popin_aladdin_host: str = Field(
         validation_alias="POPIN_ALADDIN_HOST",
         description=(
-            "API サーバーと同じ接続先のデバイス。Pixela のアプリからの接続を接続元のアドレスで見分けるので、"
+            "API サーバーと同じ接続先のデバイス。SSDP の検索と device description の取得をこのアドレスからだけ受け付けるので、"
             "ホスト名ではなく IPv4 アドレス (と、それを含む URL) に限る"
         ),
     )

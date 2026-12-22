@@ -204,15 +204,15 @@ services:
     security_opt: [no-new-privileges:true]
 ```
 
-| 変数                  | 既定値                      | 説明                                                                                                                                          |
-| --------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TV_LAUNCHER_URL`     | (必須)                      | 開く URL。`/api/deeplink` の `url` と同じく、アプリの URL scheme や intent も渡せる                                                           |
-| `TV_LAUNCHER_HOST_IP` | (必須)                      | `tv_launcher` が動くホストの、プロジェクターから届く IPv4 アドレス。SSDP を送受信する interface と、告知する device description の URL に使う |
-| `TV_LAUNCHER_API_URL` | `http://127.0.0.1:8000/api` | API サーバーの URL (`/api` まで)。ホストの network から届くアドレスにする                                                                     |
-| `POPIN_ALADDIN_HOST`  | (必須)                      | API サーバーと同じデバイス。接続元のアドレスで Pixela のアプリを見分けるので、ホスト名ではなく IPv4 アドレス (と、それを含む URL) に限る      |
+| 変数                  | 既定値                      | 説明                                                                                                                                                                |
+| --------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TV_LAUNCHER_URL`     | (必須)                      | 開く URL。`/api/deeplink` の `url` と同じく、アプリの URL scheme や intent も渡せる                                                                                 |
+| `TV_LAUNCHER_HOST_IP` | (必須)                      | `tv_launcher` が動くホストの、プロジェクターから届く IPv4 アドレス。SSDP を送受信する interface と、告知する device description の URL に使う                       |
+| `TV_LAUNCHER_API_URL` | `http://127.0.0.1:8000/api` | API サーバーの URL (`/api` まで)。ホストの network から届くアドレスにする                                                                                           |
+| `POPIN_ALADDIN_HOST`  | (必須)                      | API サーバーと同じデバイス。SSDP の検索と device description の取得をこのアドレスからだけ受け付けるので、ホスト名ではなく IPv4 アドレス (と、それを含む URL) に限る |
 
 プロジェクターから `tv_launcher` への SSDP の検索 (1900/udp) と device description の取得 (50125/tcp) を、ホストの firewall で許可しておきます。
-URL を開くのはプロジェクターの IP アドレスからの接続だけで、LAN のほかの端末が 50125/tcp に接続しても画面は切り替わりません。
+`tv_launcher` は SSDP の検索への応答と device description をプロジェクターの IP アドレスにだけ返すので、LAN のほかの端末からは Xit AirBox として見えず、画面も切り替えられません。
 
 ## 制約
 

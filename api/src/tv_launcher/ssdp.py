@@ -15,13 +15,16 @@ _MAX_AGE = 1800
 _SERVER = "Linux/6 UPnP/1.0 popin-aladdin-api-tv-launcher/1"
 # M-SEARCH の MX (応答を散らす秒数の上限) の上限。UPnP Device Architecture 1.1 が 5 を超える値を 5 とみなす
 _MAX_MX = 5
-# 応答を待たせる検索の上限。LAN から検索を送り続けられても、保留する応答でメモリを使い切らない
+# 応答を待たせる検索の上限。送信元を偽った検索を送り続けられても、保留する応答でメモリを使い切らない
 _MAX_PENDING = 64
-# 告知と検索の対象 (NT / ST) ごとの USN。UPnP Device Architecture 1.0 が root device に求める 3 種
+# 告知と検索の対象 (NT / ST) ごとの USN。UPnP Device Architecture 1.0 が root device に求める 3 種と、
+# description に宣言した service ごとの 1 種
 _USNS = {
     "upnp:rootdevice": f"{server.UDN}::upnp:rootdevice",
     server.UDN: server.UDN,
     server.DEVICE_TYPE: f"{server.UDN}::{server.DEVICE_TYPE}",
+    server.CONTENT_DIRECTORY: f"{server.UDN}::{server.CONTENT_DIRECTORY}",
+    server.CONNECTION_MANAGER: f"{server.UDN}::{server.CONNECTION_MANAGER}",
 }
 
 _logger = logging.getLogger(__name__)
@@ -120,6 +123,9 @@ def serve_forever() -> None:
             try:
                 data, address = sock.recvfrom(4096)
             except TimeoutError:
+                continue
+            # Xit AirBox を見せるのはプロジェクターだけにし、ほかの端末の検索には応答しない
+            if address[0] != settings.projector_ip:
                 continue
             targets, mx = _search(data)
             for st in targets[: _MAX_PENDING - len(pending)]:

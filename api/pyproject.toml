@@ -136,7 +136,7 @@ ban-relative-imports = "all"
 # src 直下の main.py と settings.py は package ではないので root にできない。
 # aladdin から 2 つへの依存は、root の外のモジュールとして forbidden 契約で検査する。
 root_packages = ["api", "aladdin", "tv_launcher"]
-# 外部パッケージ (fastapi・starlette・httpx・pydantic_settings) の直接の import も、protected・forbidden 契約で検査する。
+# 外部パッケージ (fastapi・starlette・httpx・pydantic_settings) の直接の import も、protected 契約で検査する。
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -205,16 +205,16 @@ protected_modules = ["fastapi", "starlette"]
 allowed_importers = ["api"]
 
 [[tool.importlinter.contracts]]
-name = "HTTP client を直接 import するのは aladdin.renderer だけ"
+name = "HTTP client を直接 import するのは aladdin.renderer と tv_launcher.server だけ"
 type = "protected"
 protected_modules = ["httpx"]
-allowed_importers = ["aladdin.renderer"]
+allowed_importers = ["aladdin.renderer", "tv_launcher.server"]
 
 [[tool.importlinter.contracts]]
 name = "環境変数を読むのは root の外の settings (API サーバー) と tv_launcher.settings だけ"
-type = "forbidden"
-source_modules = ["api", "aladdin"]
-forbidden_modules = ["pydantic_settings"]
+type = "protected"
+protected_modules = ["pydantic_settings"]
+allowed_importers = ["tv_launcher.settings"]
 
 [tool.ty.environment]
 root = ["./src", "."]
