@@ -154,13 +154,13 @@ shell が無いので、`docker exec <container> sh` で入れず、shell を前
 
 ## ツールと依存
 
-| 対象                                                                                                        | 固定する場所                                                                                        | 変えたとき                                                                                                                                         |
-| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ツール (uv / node / pnpm / prek / dprint / jactionlint / shellcheck / hadolint / typos / zizmor / gitleaks) | `mise.toml` の `[tools]` (exact version)、`mise.lock` (プラットフォームごとの URL / checksum)       | `mise lock` で `mise.lock` を追従させ、同じ commit に含める (古いか無いと、CI のツールの導入が失敗する)                                            |
-| Python 本体                                                                                                 | `.python-version` (3.14 の minor)                                                                   | uv が手元・CI・Docker の build で同じ minor を取得する。上げる前に依存とツールの対応を確かめる (Renovate の対象外)                                 |
-| Python の依存                                                                                               | `pyproject.toml`、`uv.lock`                                                                         | `mise exec -- uv lock --project api` で `uv.lock` を更新し、同じ commit に含める                                                                   |
-| Web UI の依存                                                                                               | `web/package.json`、`web/pnpm-lock.yaml`                                                            | `mise exec -- pnpm --dir web add <package>` で更新する。`web/pnpm-workspace.yaml` の `minimumReleaseAge` で、公開から 7 日経っていない版は入れない |
-| CI の mise 本体                                                                                             | `.github/workflows/*.yaml` の `jdx/mise-action` の `version` と reusable workflow の `mise-version` | Renovate が preset の設定 (`# renovate: depName=jdx/mise`) で更新する                                                                              |
+| 対象                                                                                                    | 固定する場所                                                                                        | 変えたとき                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ツール (uv / node / pnpm / prek / dprint / arbitre / shellcheck / hadolint / typos / zizmor / gitleaks) | `mise.toml` の `[tools]` (exact version)、`mise.lock` (プラットフォームごとの URL / checksum)       | `mise lock` で `mise.lock` を追従させ、同じ commit に含める (古いか無いと、CI のツールの導入が失敗する)                                            |
+| Python 本体                                                                                             | `.python-version` (3.14 の minor)                                                                   | uv が手元・CI・Docker の build で同じ minor を取得する。上げる前に依存とツールの対応を確かめる (Renovate の対象外)                                 |
+| Python の依存                                                                                           | `pyproject.toml`、`uv.lock`                                                                         | `mise exec -- uv lock --project api` で `uv.lock` を更新し、同じ commit に含める                                                                   |
+| Web UI の依存                                                                                           | `web/package.json`、`web/pnpm-lock.yaml`                                                            | `mise exec -- pnpm --dir web add <package>` で更新する。`web/pnpm-workspace.yaml` の `minimumReleaseAge` で、公開から 7 日経っていない版は入れない |
+| CI の mise 本体                                                                                         | `.github/workflows/*.yaml` の `jdx/mise-action` の `version` と reusable workflow の `mise-version` | Renovate が preset の設定 (`# renovate: depName=jdx/mise`) で更新する                                                                              |
 
 CI もローカルも同じ `mise.lock` からツールを解決するので、CI の検査をローカルで再現できます。
 
@@ -192,7 +192,7 @@ commit が `.git/hooks/pre-commit.legacy` から失敗するときは、以前�
 | test                                                        |     -      |    ✓    | Python のファイル・Python の設定 (\*)              | `mise run test` を実行する                                                                            |
 | format-web                                                  |    修正    |    -    | `web/`                                             | commit するファイルを biome で整形する                                                                |
 | lint-web                                                    |     ✓      |    -    | `web/`・`api/src/`・Python と mise の設定          | `mise run lint-web` を実行する (型は API の OpenAPI から生成するので、API のコードの変更でも実行する) |
-| jactionlint                                                 |     ✓      |    -    | workflow                                           | workflow の静的検査                                                                                   |
+| arbitre                                                     |     ✓      |    -    | workflow                                           | workflow の静的検査                                                                                   |
 | zizmor                                                      |     ✓      |    -    | `.github/`・`.pre-commit-config.yaml`・`mise.toml` | workflow と hook の設定のセキュリティ監査 (offline の audit だけ)                                     |
 | hadolint                                                    |     ✓      |    -    | Dockerfile                                         | Dockerfile の静的検査                                                                                 |
 | typos                                                       |     ✓      |    -    | 全ファイル                                         | 英単語の typo を検査する                                                                              |
@@ -212,7 +212,7 @@ commit が `.git/hooks/pre-commit.legacy` から失敗するときは、以前�
 | [import-linter](https://import-linter.readthedocs.io/)                  | `pyproject.toml`                              | 「層の依存」を検査する                                                                                                                                                                                                                              |
 | [dprint](https://dprint.dev/)                                           | `.config/dprint.json`                         | plugin の WASM は `url@sha256` で checksum ごと pin する。`uv.lock`・`mise.lock`・`pnpm-lock.yaml` は対象外                                                                                                                                         |
 | [biome](https://biomejs.dev/) / astro check                             | `web/biome.jsonc`・`web/tsconfig.json`        | biome は安定版の全規則 (合わないものだけを理由付きで外す。`mise run lint-web` は `info` の所見も失敗にする) と整形 (TypeScript・Astro・CSS)、astro check は Astro の strictest の設定での型検査                                                     |
-| [jactionlint](https://jactionlint.jdx.dev/) (actionlint の fork)        | `.github/jactionlint.yaml`                    | 全規則を有効にする `pedantic` profile。`warn`・`info` の所見も失敗にし、使える action と required checks の job 名も検査し、`run:` を [shellcheck](https://github.com/koalaman/shellcheck) で検査する                                               |
+| [arbitre](https://arbitre.jdx.dev/) (actionlint の fork)                | `.github/arbitre.yaml`                        | 全規則を有効にする `pedantic` profile。`warn`・`info` の所見も失敗にし、使える action と required checks の job 名も検査し、`run:` を [shellcheck](https://github.com/koalaman/shellcheck) で検査する                                               |
 | [hadolint](https://github.com/hadolint/hadolint)                        | `.hadolint.yaml`                              | style を含む全 severity を失敗にする。ベースイメージの registry を docker.io / gcr.io に限り、OCI label (`org.opencontainers.image.source` / `licenses`) を必須にする                                                                               |
 | [typos](https://github.com/crate-ci/typos)                              | `typos.toml`                                  | 綴りを米国英語に揃える。lock file (`uv.lock`・`mise.lock`・`pnpm-lock.yaml`) は対象外                                                                                                                                                               |
 | [zizmor](https://docs.zizmor.sh/)                                       | `.pre-commit-config.yaml` と `ci.yaml` の引数 | `--persona auditor` で false positive を含む全 finding を、`--strict-collection` で解析できない入力を失敗にする。hook は offline の audit だけを行い、online audit は CI の `prek` job が token を渡して行う                                        |
@@ -221,13 +221,13 @@ commit が `.git/hooks/pre-commit.legacy` から失敗するときは、以前�
 
 lint の指摘を抑制するときの書き方です。設定を緩めず、誤検知と外部の仕様のために直せない箇所だけを、理由のコメントを添えて除外します。
 
-| ツール              | 書き方                                                                | 無効な書き方                                  |
-| ------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| ruff                | 該当行の `# noqa: <code>`                                             | -                                             |
-| ty                  | 該当行の `# ty: ignore[<rule>]`                                       | `# type: ignore`、規則名の無い `# ty: ignore` |
-| hadolint            | `.hadolint.yaml` の `ignored`。label は `label-schema` に足す         | Dockerfile の中の `# hadolint ignore=`        |
-| typos               | `typos.toml` の `extend-identifiers` (識別子) / `extend-words` (単語) | -                                             |
-| jactionlint・zizmor | 理由を添えた ignore コメントか `.github/jactionlint.yaml`             | -                                             |
+| ツール          | 書き方                                                                | 無効な書き方                                  |
+| --------------- | --------------------------------------------------------------------- | --------------------------------------------- |
+| ruff            | 該当行の `# noqa: <code>`                                             | -                                             |
+| ty              | 該当行の `# ty: ignore[<rule>]`                                       | `# type: ignore`、規則名の無い `# ty: ignore` |
+| hadolint        | `.hadolint.yaml` の `ignored`。label は `label-schema` に足す         | Dockerfile の中の `# hadolint ignore=`        |
+| typos           | `typos.toml` の `extend-identifiers` (識別子) / `extend-words` (単語) | -                                             |
+| arbitre・zizmor | 理由を添えた ignore コメントか `.github/arbitre.yaml`                 | -                                             |
 
 zizmor の online audit (impostor-commit 等) は GitHub の token があるときだけ走ります。ローカルで CI と同じ範囲を監査するには次を実行します。
 
@@ -260,7 +260,7 @@ ZIZMOR_GITHUB_TOKEN=$(gh auth token) mise exec zizmor -- zizmor --persona audito
 
 `.github/workflows/ci.yaml` と `pr-title.yaml` は pull request で次の job を並列に実行します。job の `name` が required status check の名前になり、[msageha/.github](https://github.com/msageha/.github) の reusable workflow を呼ぶ job は `<呼び出し側の job の name> / <本体の job の name>` になります。
 
-- `prek`: `mise run pre-commit` で全ファイルに commit 時の hook (commit message と `no-commit-to-branch` を除く) を実行し、zizmor と jactionlint を online の検査込みで実行します。`lint` hook は `uv run --locked` で動くため、`api/uv.lock` と `api/pyproject.toml` の不整合もここで失敗します。
+- `prek`: `mise run pre-commit` で全ファイルに commit 時の hook (commit message と `no-commit-to-branch` を除く) を実行し、zizmor と arbitre を online の検査込みで実行します。`lint` hook は `uv run --locked` で動くため、`api/uv.lock` と `api/pyproject.toml` の不整合もここで失敗します。
 - `gitleaks / gitleaks`: コミット履歴全体のシークレットスキャン (`reusable-gitleaks.yaml`)。
 - `pr-title / pr-title`: PR タイトルと、squash merge で付く ` (#<番号>)` を足したタイトルを、`.config/commitlint.config.mjs` の規則で検査します (`reusable-pr-title.yaml`)。
 - `verify`: `mise run test` でテストを実行します。
@@ -274,7 +274,7 @@ main への push では実行しません (main は PR 必須で、変更は PR 
 
 ファイルで管理できない設定で、[dope-corp/template の README](https://github.com/dope-corp/template#github-リポジトリ設定) の設定に、このリポジトリの job を足したものです。リポジトリの管理者が最初に一度だけ実行します (ruleset の `POST` は新規作成なので、既存の ruleset を変えるときは GitHub の画面か ruleset の ID を指定した `PUT` で行う)。issue・PR の雛形と `SECURITY.md` は、PR の雛形と `SECURITY.md` をアカウントの既定 ([msageha/.github](https://github.com/msageha/.github)) から使い、issue の雛形はこのリポジトリの `.github/ISSUE_TEMPLATE/` に置いています。
 
-CI の job を足したり名前を変えたりしたら、ruleset の required status check と `.github/jactionlint.yaml` の `required-checks` を job の名前に追従させます。登録は、その job を足した PR で check が成功したのを見てから、その PR を merge する前に行います (GitHub は、直近 7 日にリポジトリで成功した check を required checks の条件にする)。
+CI の job を足したり名前を変えたりしたら、ruleset の required status check と `.github/arbitre.yaml` の `required-checks` を job の名前に追従させます。登録は、その job を足した PR で check が成功したのを見てから、その PR を merge する前に行います (GitHub は、直近 7 日にリポジトリで成功した check を required checks の条件にする)。
 
 ```sh
 REPO=msageha/popin-aladdin-api
