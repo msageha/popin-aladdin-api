@@ -164,7 +164,7 @@ run = "docker build -t popin-aladdin-api:latest ."
 description = "Docker イメージを build し、root filesystem を read-only にして capability をすべて外した状態で port 8000 で起動する。設定の環境変数をそのまま渡し、デバイスからの UDP の応答を受ける CONTROL_REPLY_UDP_PORT (既定 16751) も UDP で公開する"
 depends = ["build-image"]
 # -e NAME (値なし) は設定されている変数だけを渡すので、未設定の任意項目にはアプリ (api/src/settings.py) の既定値が使われる
-run = "docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges -p 8000:8000 -p ${CONTROL_REPLY_UDP_PORT:-16751}:${CONTROL_REPLY_UDP_PORT:-16751}/udp -e POPIN_ALADDIN_HOST -e UPNP_PORT -e DESCRIPTION_PATH -e CONTROL_TCP_PORT -e CONTROL_UDP_PORT -e CONTROL_CMD_UDP_PORT -e CONTROL_REPLY_UDP_PORT -e DISCOVERY_UDP_PORT -e TIMEOUT popin-aladdin-api:latest"
+run = "docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges -p 8000:8000 -p ${CONTROL_REPLY_UDP_PORT:-16751}:${CONTROL_REPLY_UDP_PORT:-16751}/udp -e POPIN_ALADDIN_HOST -e UPNP_PORT -e DESCRIPTION_PATH -e CONTROL_TCP_PORT -e CONTROL_UDP_PORT -e CONTROL_CMD_UDP_PORT -e CONTROL_REPLY_UDP_PORT -e DISCOVERY_UDP_PORT -e TIMEOUT -e ALLOWED_HOSTS popin-aladdin-api:latest"
 
 [tasks.check-image]
 description = "Docker イメージを build し、read-only・capability なしで起動して /api/health と web UI が応答するかを確かめる (CI の image job と同じ)。デバイスには接続しない"
