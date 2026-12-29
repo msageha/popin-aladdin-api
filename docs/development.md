@@ -33,7 +33,7 @@ api/
       server.py        Xit AirBox の device description の配信と、Pixela のアプリの接続を合図に URL を開く処理
       ssdp.py          SSDP の告知と検索への応答
       settings.py      このプロセスの環境変数の設定 (pydantic-settings)
-  tests/               機能ごとの e2e テストと、fake のデバイス・API サーバーの起動 (harness.py)
+  tests/               機能ごとの e2e テストと、fake のデバイス・API サーバー・tv_launcher の起動 (harness.py)
 ```
 
 ```mermaid
@@ -129,6 +129,8 @@ flowchart LR
 - API サーバーは本番と同じコマンドで起動し、fake の接続先だけを環境変数で渡します。
 - fake は [プロトコルの詳細](protocol.md) の各ポートを受け付け、届いた操作を記録します。
 - `UPNP_PORT` を省いたときのポートの探索は、fake が 1024〜2047 番で待ち受けて確かめます。API サーバーはこの範囲をすべて探すので、これらのテストは同じホストの中で (xdist の worker や別の pytest の実行を跨いで) 1 つずつ走ります。
+- `tv_launcher` は `python -m tv_launcher` で起動し、SSDP の検索と HTTP の接続をプロジェクターとして送って確かめます。multicast は loopback の中だけで送受信し、LAN には告知しません。1900/udp と 50125/tcp で待ち受けるので、これらのテストも同じホストの中で 1 つずつ走ります。
+- ネットワークの切断のように、テストの権限では起こせない OS の失敗は、標準ライブラリの呼び出しを失敗させて起こします (`tests/faulty_tv_launcher.py`)。
 - どんな入力でも成り立つべき契約 (文字列がそのままデバイスに届く、範囲外の値を拒否する等) は、Hypothesis で入力を生成して確かめます。
 - coverage は API サーバーの subprocess も計測します。その計測が欠けると `mise run test` は失敗します。
 

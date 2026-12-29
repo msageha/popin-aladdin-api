@@ -1,5 +1,6 @@
 """server の Xit AirBox を SSDP で LAN へ告知し、検索に応答する。"""
 
+import contextlib
 import heapq
 import logging
 import random
@@ -89,7 +90,13 @@ def _respond(sock: socket.socket, *, st: str, address: tuple[str, int]) -> None:
 
 
 def serve_forever() -> None:
-    """告知と検索への応答を続け、抜けるとき (SystemExit 等) に告知を取り消す。"""
+    """
+    告知と検索への応答を続け、抜けるとき (SystemExit 等) に告知を取り消す。
+
+    Raises:
+        OSError: host_ip の interface で待ち受けられないか、告知を送れないとき。送れないまま続けると、
+            interface が作り直されたときに multicast の group への参加が失われ、検索が届かないまま動き続ける。
+    """
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     # ホストのほかの SSDP の待ち受けと同じポートを共有する
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -133,4 +140,6 @@ def serve_forever() -> None:
                 delay = random.uniform(0, mx)  # noqa: S311 - 応答の時刻を散らすだけで、予測されても害が無い
                 heapq.heappush(pending, (time.monotonic() + delay, st, address))
     finally:
-        _notify(sock, nts="ssdp:byebye")
+        # ネットワークが使えなければ取り消しも送れないが、告知は有効期限 (max-age) が切れれば消える
+        with contextlib.suppress(OSError):
+            _notify(sock, nts="ssdp:byebye")

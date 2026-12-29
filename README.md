@@ -193,6 +193,7 @@ services:
   popin-aladdin-tv-launcher:
     image: popin-aladdin-api:latest
     command: [python, -m, tv_launcher]
+    restart: unless-stopped
     network_mode: host
     environment:
       TV_LAUNCHER_URL: https://example.com/
@@ -210,6 +211,8 @@ services:
 | `TV_LAUNCHER_HOST_IP` | (必須)                      | `tv_launcher` が動くホストの、プロジェクターから届く IPv4 アドレス。SSDP を送受信する interface と、告知する device description の URL に使う                       |
 | `TV_LAUNCHER_API_URL` | `http://127.0.0.1:8000/api` | API サーバーの URL (`/api` まで)。ホストの network から届くアドレスにする                                                                                           |
 | `POPIN_ALADDIN_HOST`  | (必須)                      | API サーバーと同じデバイス。SSDP の検索と device description の取得をこのアドレスからだけ受け付けるので、ホスト名ではなく IPv4 アドレス (と、それを含む URL) に限る |
+
+`tv_launcher` は、起動したときに `TV_LAUNCHER_HOST_IP` がまだホストに付いていない場合と、動いている間にその interface から告知を送れなくなった場合に終了します。ネットワークが戻った後に動き直すよう、`restart` を指定しておきます。告知は 15 分ごとに送るので、切断から終了までに最大 15 分かかります。
 
 プロジェクターから `tv_launcher` への SSDP の検索 (1900/udp) と device description の取得 (50125/tcp) を、ホストの firewall で許可しておきます。
 `tv_launcher` は SSDP の検索への応答と device description をプロジェクターの IP アドレスにだけ返すので、LAN のほかの端末からは Xit AirBox として見えず、画面も切り替えられません。

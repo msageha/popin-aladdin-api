@@ -7,16 +7,19 @@ API サーバーは実機に対するのと同じ経路で動く。
 """
 
 import errno
+import fcntl
 import json
 import os
 import re
 import secrets
+import select
 import signal
 import socket
 import socketserver
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Collection, Generator, Mapping, Sized
@@ -432,6 +435,14 @@ class FakeAladdin:
             ),
             is_marker=lambda command, token: command == token,
         )
+
+    def wait_for_frames(self, *, count: int) -> None:
+        """TCP のフレームが count 個届くまで待つ。"""
+        self._wait_for(lambda: self._frames, count=count)
+
+    def wait_for_commands(self, *, count: int) -> None:
+        """JSON コマンドが count 個届くまで待つ。"""
+        self._wait_for(lambda: self._commands, count=count)
 
     def wait_for_keys(self, *, count: int) -> None:
         """キー入力のデータグラムが count 個届くまで待つ。"""
@@ -871,7 +882,7 @@ def _stop(process: subprocess.Popen[bytes], *, log_path: Path) -> None:
     """SIGTERM で終了させ、lifespan の終了処理と coverage の保存を通す。途中で落ちていたら失敗にする。"""
     if process.poll() is not None:
         raise RuntimeError(
-            f"API server exited during the tests:\n{log_path.read_text(encoding='utf-8')}"
+            f"the server exited during the tests:\n{log_path.read_text(encoding='utf-8')}"
         )
     process.terminate()
     try:
@@ -883,7 +894,7 @@ def _stop(process: subprocess.Popen[bytes], *, log_path: Path) -> None:
     # uvicorn は終了処理の後に SIGTERM を投げ直して終わる。
     if returncode not in {0, -signal.SIGTERM}:
         raise RuntimeError(
-            f"API server did not stop cleanly ({returncode}):\n"
+            f"the server did not stop cleanly ({returncode}):\n"
             f"{log_path.read_text(encoding='utf-8')}"
         )
 
@@ -899,4 +910,183 @@ def _wait_until_started(process: subprocess.Popen[bytes], *, log_path: Path) -> 
         time.sleep(0.01)
     raise RuntimeError(
         f"API server did not start in time:\n{log_path.read_text(encoding='utf-8')}"
+    )
+
+
+# tv_launcher と、「テレビ」アプリ・Pixela のアプリが動くプロジェクターを、どちらも loopback に置く。
+_LOOPBACK = "127.0.0.1"
+_SSDP_GROUP = ("239.255.255.250", 1900)
+_FAULTY_TV_LAUNCHER = str(Path(__file__).with_name("faulty_tv_launcher.py"))
+
+
+class SsdpMessage(NamedTuple):
+    """SSDP のデータグラム。ヘッダの名前は大文字にそろえる。"""
+
+    start_line: str
+    headers: dict[str, str]
+
+
+def _parse_ssdp(data: bytes) -> SsdpMessage:
+    start_line, *lines = data.decode().removesuffix("\r\n\r\n").split("\r\n")
+    headers = {}
+    for line in lines:
+        name, _, value = line.partition(":")
+        headers[name.upper()] = value.strip()
+    return SsdpMessage(start_line, headers)
+
+
+def _ssdp_socket() -> socket.socket:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(5)
+    # Xit AirBox を探す検索を LAN に出さない。
+    sock.setsockopt(
+        socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(_LOOPBACK)
+    )
+    return sock
+
+
+class TvLauncher:
+    """`python -m tv_launcher` の subprocess と、同じ loopback からそれを探すプロジェクター。"""
+
+    def __init__(
+        self,
+        process: subprocess.Popen[bytes],
+        *,
+        log_path: Path,
+        group: socket.socket,
+        projector: socket.socket,
+    ) -> None:
+        self._process = process
+        self._log_path = log_path
+        self._group = group
+        self._projector = projector
+
+    def notifications(self, *, count: int) -> list[SsdpMessage]:
+        """Multicast で届いた告知を、届いた順に count 個読む。"""
+        return [_parse_ssdp(self._group.recv(4096)) for _ in range(count)]
+
+    def search(
+        self, request: bytes, *, count: int, multicast: bool = False
+    ) -> list[SsdpMessage]:
+        """
+        プロジェクターから検索を送り、count 個の応答を受ける。それより多く応答すれば失敗にする。
+
+        tv_launcher は MX の無いユニキャストの検索に届いた順ですぐに応答するので、後から別の socket で送った
+        検索に応答した時点で、request への応答は届き終えている。
+        """
+        address = _SSDP_GROUP if multicast else (_LOOPBACK, _SSDP_GROUP[1])
+        self._projector.sendto(request, address)
+        responses = [_parse_ssdp(self._projector.recv(4096)) for _ in range(count)]
+        with _ssdp_socket() as marker:
+            marker.bind((_LOOPBACK, 0))
+            marker.sendto(
+                b'M-SEARCH * HTTP/1.1\r\nMAN: "ssdp:discover"\r\n'
+                b"ST: upnp:rootdevice\r\n\r\n",
+                (_LOOPBACK, _SSDP_GROUP[1]),
+            )
+            marker.recv(4096)
+        assert self.is_silent(seconds=0), "tv_launcher sent more responses"
+        return responses
+
+    def send(self, request: bytes) -> None:
+        """プロジェクターから検索を送り、応答を待たない。"""
+        self._projector.sendto(request, (_LOOPBACK, _SSDP_GROUP[1]))
+
+    def is_silent(self, *, seconds: float) -> bool:
+        """プロジェクターの検索への応答が seconds 秒の間に届かなければ True を返す。"""
+        ready, _, _ = select.select([self._projector], [], [], seconds)
+        return not ready
+
+    def get(self, url: str, *, user_agent: str) -> httpx.Response:
+        """プロジェクターのアプリとして、tv_launcher の HTTP の URL を読む。"""
+        # 実行環境の HTTP_PROXY などを使わず、loopback の tv_launcher へ直接つなぐ。
+        return httpx.get(
+            url, headers={"User-Agent": user_agent}, trust_env=False, timeout=5
+        )
+
+    def stop(self) -> None:
+        """SIGTERM で終了させる。正常に終了しなければ失敗にする。"""
+        _stop(self._process, log_path=self._log_path)
+        if self._process.returncode != 0:
+            raise RuntimeError("tv_launcher was killed instead of handling SIGTERM")
+
+
+@contextmanager
+def run_tv_launcher(
+    settings: Mapping[str, str],
+    *,
+    log_path: Path,
+    faults: Mapping[str, str] | None = None,
+) -> Generator[TvLauncher]:
+    """
+    `python -m tv_launcher` を subprocess として起動し、告知を始めるまで待つ。
+
+    待ち受けるポートが固定なので、同じホストの中で (xdist の worker や別の pytest の実行を跨いで) 1 つずつ動かす。
+    faults には tests/faulty_tv_launcher.py が起こす失敗を渡す。
+    """
+    command = ["-m", "tv_launcher"] if faults is None else [_FAULTY_TV_LAUNCHER]
+    env = {
+        "PYTHONPATH": str(_PROJECT_ROOT / "src"),
+        "TV_LAUNCHER_HOST_IP": _LOOPBACK,
+        "POPIN_ALADDIN_HOST": _LOOPBACK,
+        **settings,
+        **(faults or {}),
+    }
+    lock_path = Path(tempfile.gettempdir()) / "popin-aladdin-api-tv-launcher.lock"
+    with (
+        lock_path.open("w", encoding="utf-8") as lock,
+        _ssdp_socket() as group,
+        _ssdp_socket() as projector,
+    ):
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        # tv_launcher は全 interface の 1900 番に bind するので、group のアドレスに bind して並べて待ち受ける。
+        group.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        group.bind(_SSDP_GROUP)
+        # Linux では、同じホストの別のプロセスが参加した interface に届く、LAN の機器の告知も受け取るので、送信元を絞る。
+        group.connect((_LOOPBACK, _SSDP_GROUP[1]))
+        group.setsockopt(
+            socket.IPPROTO_IP,
+            socket.IP_ADD_MEMBERSHIP,
+            socket.inet_aton(_SSDP_GROUP[0]) + socket.inet_aton(_LOOPBACK),
+        )
+        projector.bind((_LOOPBACK, 0))
+        with log_path.open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(  # noqa: S603 - 引数は固定値と sys.executable だけ
+                [sys.executable, *command],
+                cwd=_PROJECT_ROOT,
+                env=_isolated_env(env),
+                stdout=subprocess.DEVNULL,
+                stderr=log,
+            )
+        try:
+            _wait_until_announced(process, group=group, log_path=log_path)
+        except BaseException:
+            process.kill()
+            process.wait()
+            raise
+        launcher = TvLauncher(
+            process, log_path=log_path, group=group, projector=projector
+        )
+        try:
+            yield launcher
+        finally:
+            # テストが stop で終了させたとき以外は、ここで終了させる。
+            if process.returncode is None:
+                launcher.stop()
+
+
+def _wait_until_announced(
+    process: subprocess.Popen[bytes], *, group: socket.socket, log_path: Path
+) -> None:
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        announced, _, _ = select.select([group], [], [], 0.05)
+        if announced:
+            return
+        if process.poll() is not None:
+            raise RuntimeError(
+                f"tv_launcher exited during startup:\n{log_path.read_text(encoding='utf-8')}"
+            )
+    raise RuntimeError(
+        f"tv_launcher did not start in time:\n{log_path.read_text(encoding='utf-8')}"
     )
