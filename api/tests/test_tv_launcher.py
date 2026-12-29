@@ -1,8 +1,9 @@
 """「テレビ」アプリから設定した URL を開くプロセス: `python -m tv_launcher` (README「「テレビ」アプリから URL を開く」)。"""
 
+import contextlib
 import re
 import time
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -10,16 +11,8 @@ import httpx
 import pytest
 from hypothesis import Phase, example, given, settings, strategies as st
 
-from tests.harness import (
-    API_HOST,
-    DEEPLINK,
-    DEVICE_INFO,
-    FakeAladdin,
-    Frame,
-    SsdpMessage,
-    Stack,
-    run_tv_launcher,
-)
+from tests.harness import API_HOST, DEEPLINK, DEVICE_INFO, FakeAladdin, Frame, Stack
+from tests.tv_launcher_harness import SsdpMessage, run_tv_launcher
 
 _URL = "https://example.com/tv"
 _SETTINGS = {"TV_LAUNCHER_URL": _URL}
@@ -33,7 +26,7 @@ _TV_APP_PACKAGE = "cc.popin.aladdin.dixim"
 _TARGET_COUNT = 5
 # 応答が届かない入力は受信の期限まで待つので、縮小まで行うと 1 つの失敗に数分かかる。
 _without_shrinking = settings(phases=(Phase.explicit, Phase.reuse, Phase.generate))
-_DISCOVER = {"HOST": "239.255.255.250:1900", "MAN": '"ssdp:discover"'}
+_DISCOVER = {"HOST": "127.0.0.1:1900", "MAN": '"ssdp:discover"'}
 
 
 def _with_api(stack: Stack) -> dict[str, str]:
@@ -92,9 +85,11 @@ def _requests(
 _header_values = st.text(
     alphabet=st.characters(exclude_categories=["Cs"], exclude_characters="\r\n")
 )
-_ignored_requests = st.one_of(
-    # 持たない対象の検索。
-    (
+
+
+def _ignored_requests(targets: Collection[str]) -> st.SearchStrategy[bytes]:
+    """targets を持つ機器が応答しない要求。"""
+    unknown_targets = (
         st.sampled_from(
             [
                 "urn:schemas-upnp-org:device:MediaRenderer:1",
@@ -102,20 +97,25 @@ _ignored_requests = st.one_of(
                 "uuid:00000000-0000-0000-0000-000000000000",
             ]
         )
-        | _header_values
-    ).flatmap(lambda target: _requests(_DISCOVER | {"ST": target})),
-    _requests(_DISCOVER),
-    # 検索ではない要求と、仕様に合わない検索。
-    _requests(_DISCOVER | {"ST": "ssdp:all"}, method="NOTIFY"),
-    _requests({"HOST": _DISCOVER["HOST"], "ST": "ssdp:all"}),
-    st.sampled_from(["ssdp:discover", '"ssdp:alive"', ""]).flatmap(
-        lambda man: _requests({"MAN": man, "ST": "ssdp:all"})
-    ),
-    st.sampled_from(["soon", "-1", "1.5", ""]).flatmap(
-        lambda mx: _requests(_DISCOVER | {"ST": "ssdp:all", "MX": mx})
-    ),
-    st.binary(max_size=1024),
-)
+        # Hypothesis はこのファイルに書いた文字列 (ssdp:all 等) も生成に使うので、持つ対象を除く。
+        | _header_values.filter(
+            lambda value: value.strip() not in {"ssdp:all", *targets}
+        )
+    )
+    return (
+        unknown_targets.flatmap(lambda target: _requests(_DISCOVER | {"ST": target}))
+        | _requests(_DISCOVER)
+        # 検索ではない要求と、仕様に合わない検索。
+        | _requests(_DISCOVER | {"ST": "ssdp:all"}, method="NOTIFY")
+        | _requests({"HOST": _DISCOVER["HOST"], "ST": "ssdp:all"})
+        | st.sampled_from(["ssdp:discover", '"ssdp:alive"', ""]).flatmap(
+            lambda man: _requests({"MAN": man, "ST": "ssdp:all"})
+        )
+        | st.sampled_from(["soon", "-1", "1.5", ""]).flatmap(
+            lambda mx: _requests(_DISCOVER | {"ST": "ssdp:all", "MX": mx})
+        )
+        | st.binary(max_size=1024)
+    )
 
 
 def _front_app(device: FakeAladdin, *, package: str) -> None:
@@ -181,13 +181,15 @@ def test_search_for_the_tuner_is_answered_with_its_location(tmp_path: Path) -> N
             assert {response.headers["LOCATION"] for response in responses} == {
                 location
             }
+            assert len(responses) == len(expected)
             assert _usns_by("ST", messages=responses) == expected
 
         answers_each_matching_target()
 
 
 def test_multicast_search_is_answered_within_mx_seconds(tmp_path: Path) -> None:
-    request = _request([*_DISCOVER.items(), ("MX", "1"), ("ST", "ssdp:all")])
+    multicast = {"HOST": "239.255.255.250:1900", "MX": "1", "ST": "ssdp:all"}
+    request = _request((_DISCOVER | multicast).items())
 
     with run_tv_launcher(_SETTINGS, log_path=tmp_path / _LOG) as launcher:
         started = time.monotonic()
@@ -203,15 +205,19 @@ def test_other_requests_are_not_answered_and_do_not_stop_the_search(
     tmp_path: Path,
 ) -> None:
     with run_tv_launcher(_SETTINGS, log_path=tmp_path / _LOG) as launcher:
+        announced = launcher.notifications(count=_TARGET_COUNT)
+        targets = {message.headers["NT"] for message in announced}
 
         @_without_shrinking
-        @given(request=_ignored_requests)
+        @given(request=_ignored_requests(targets))
         @example(request=b"")
         @example(request=b"M-SEARCH ")
         def ignores(request: bytes) -> None:
             assert launcher.search(request, count=0) == []
 
         ignores()
+        # 不正な MX を秒数とみなす実装は、その秒数までの間に遅れて応答する。
+        assert launcher.is_silent(seconds=1.5)
 
 
 def test_hosts_other_than_the_projector_cannot_use_the_tuner(
@@ -270,17 +276,20 @@ def test_url_is_opened_on_the_next_connection_after_a_thread_cannot_start(
 ) -> None:
     device = stack.device
     device.reset()
+    thread_start = tmp_path / "thread-start"
 
     with run_tv_launcher(
         _with_api(stack),
         log_path=tmp_path / _LOG,
-        # HTTP の待ち受け、接続の処理に続く 3 つ目が、URL を開くスレッドになる。
-        faults={"FAULT_THREAD_START": "3"},
+        faults={"FAULT_THREAD_START": str(thread_start)},
     ) as launcher:
         [announced] = launcher.notifications(count=1)
         location = announced.headers["LOCATION"]
-        with pytest.raises((httpx.RemoteProtocolError, httpx.ReadError)):
+        thread_start.touch()
+        # 起動できなかったときの接続に応答するかは問わない。
+        with contextlib.suppress(httpx.TransportError):
             launcher.get(location, user_agent=_PIXELA_USER_AGENT)
+        assert not thread_start.exists()
         assert device.received_commands() == []
 
         launcher.get(location, user_agent=_PIXELA_USER_AGENT)
@@ -293,20 +302,27 @@ def test_url_is_opened_on_the_next_connection_after_a_thread_cannot_start(
 
 def test_exits_with_the_cause_when_it_cannot_announce(tmp_path: Path) -> None:
     network_down = tmp_path / "network-down"
-    network_down.touch()
+    hour_later = tmp_path / "hour-later"
 
-    with (
-        # 終了の原因は traceback の最後の行に出る。
-        pytest.raises(
-            RuntimeError, match=r"\nOSError: \[Errno \d+\] Network is unreachable\n$"
-        ),
-        run_tv_launcher(
-            _SETTINGS,
-            log_path=tmp_path / _LOG,
-            faults={"FAULT_NETWORK_DOWN": str(network_down)},
-        ),
-    ):
-        pytest.fail("tv_launcher kept running without announcing the tuner")
+    with run_tv_launcher(
+        _SETTINGS,
+        log_path=tmp_path / _LOG,
+        faults={
+            "FAULT_NETWORK_DOWN": str(network_down),
+            "FAULT_HOUR_LATER": str(hour_later),
+        },
+    ) as launcher:
+        launcher.notifications(count=_TARGET_COUNT)
+        network_down.touch()
+        hour_later.touch()
+        # tv_launcher は次の告知の時刻まで受信を待っているので、データグラムを送って時計を見直させる。
+        launcher.send(b"")
+        returncode = launcher.wait()
+
+    assert returncode != 0
+    # 終了の原因は traceback の最後の行に出る。
+    log = (tmp_path / _LOG).read_text(encoding="utf-8")
+    assert re.search(r"\nOSError: \[Errno \d+\] Network is unreachable\n$", log)
 
 
 def test_stops_normally_while_the_network_is_down(tmp_path: Path) -> None:
@@ -317,6 +333,8 @@ def test_stops_normally_while_the_network_is_down(tmp_path: Path) -> None:
         log_path=tmp_path / _LOG,
         faults={"FAULT_NETWORK_DOWN": str(network_down)},
     ) as launcher:
+        # 告知を送り終える前に切断すると、停止ではなく告知の失敗で終了する。
+        launcher.notifications(count=_TARGET_COUNT)
         network_down.touch()
 
         launcher.stop()

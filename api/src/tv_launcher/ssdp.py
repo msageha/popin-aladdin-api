@@ -1,6 +1,5 @@
 """server の Xit AirBox を SSDP で LAN へ告知し、検索に応答する。"""
 
-import contextlib
 import heapq
 import logging
 import random
@@ -111,13 +110,13 @@ def serve_forever() -> None:
     # 送る時刻・ST・宛先の順の、保留中の応答
     pending: list[tuple[float, str, tuple[str, int]]] = []
     try:
-        # 告知の有効期限 (max-age) が切れる前に告知し直す
+        # 1 回届かなくても有効期限 (max-age) が切れる前に次が届くよう、その半分より短い間隔で告知し直す
         next_notify = time.monotonic()
         while True:
             now = time.monotonic()
             if now >= next_notify:
                 _notify(sock, nts="ssdp:alive")
-                next_notify = now + _MAX_AGE / 2
+                next_notify = now + _MAX_AGE / 3
             while pending and pending[0][0] <= now:
                 _, st, address = heapq.heappop(pending)
                 try:
@@ -140,6 +139,8 @@ def serve_forever() -> None:
                 delay = random.uniform(0, mx)  # noqa: S311 - 応答の時刻を散らすだけで、予測されても害が無い
                 heapq.heappush(pending, (time.monotonic() + delay, st, address))
     finally:
-        # ネットワークが使えなければ取り消しも送れないが、告知は有効期限 (max-age) が切れれば消える
-        with contextlib.suppress(OSError):
+        try:
             _notify(sock, nts="ssdp:byebye")
+        except OSError as error:
+            # 終了の理由をこの失敗で置き換えない。取り消せなかった告知も、有効期限 (max-age) が切れれば消える
+            _logger.warning("withdrawing the SSDP announcement failed: %r", error)
