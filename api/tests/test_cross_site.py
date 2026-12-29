@@ -1,4 +1,4 @@
-"""別のサイトのページからの操作を防ぐ: 認証が無いので、攻撃者のドメインで開いたページからデバイスを操作させない。"""
+"""別のサイトのページからの操作を防ぐ: 認証が無いので、攻撃者が開かせたページからデバイスを操作させない。"""
 
 from pathlib import Path
 
@@ -12,6 +12,50 @@ _ip_hosts = st.builds(
     st.ip_addresses(v=4).map(str) | st.ip_addresses(v=6).map("[{}]".format),
     st.just("") | st.integers(0, 65535).map(":{}".format),
 )
+
+
+@pytest.mark.parametrize(
+    ("host", "origin"),
+    [
+        ("192.168.1.10:8000", "http://attacker.example"),
+        # Host で始まる名前のサイト。
+        ("192.168.1.10", "http://192.168.1.10.attacker.example"),
+        # 同じ機器で動く別のサービスのページ。80 番の port は Host にも Origin にも付かない。
+        ("192.168.1.10:8000", "http://192.168.1.10"),
+        ("192.168.1.10", "http://192.168.1.10:3000"),
+        # sandbox 付きの iframe など、origin を持たないページ。
+        ("192.168.1.10:8000", "null"),
+    ],
+)
+def test_page_on_another_origin_cannot_operate(
+    stack: Stack, *, host: str, origin: str
+) -> None:
+    stack.device.reset()
+
+    # 本文の無い POST は preflight を経ないので、ブラウザは別のサイトのページからも送る。
+    response = stack.api.post("/api/stop", headers={"Host": host, "Origin": origin})
+
+    assert response.status_code == 403
+    assert stack.device.soap_calls == []
+
+
+@pytest.mark.parametrize(
+    ("host", "origin"),
+    [
+        ("192.168.1.10:8000", "http://192.168.1.10:8000"),
+        # TLS を終端する reverse proxy の後ろでは、ページの origin だけが https になる。
+        ("192.168.1.10", "https://192.168.1.10"),
+    ],
+)
+def test_page_on_the_same_origin_can_operate(
+    stack: Stack, *, host: str, origin: str
+) -> None:
+    stack.device.reset()
+
+    response = stack.api.post("/api/stop", headers={"Host": host, "Origin": origin})
+
+    assert response.status_code == 200
+    assert stack.device.actions == ["Stop"]
 
 
 @pytest.mark.parametrize(
