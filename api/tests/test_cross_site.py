@@ -15,37 +15,44 @@ _ip_hosts = st.builds(
 
 
 @pytest.mark.parametrize(
-    "origin",
+    ("host", "origin"),
     [
-        "http://attacker.example",
-        "http://192.168.1.10.attacker.example:8000",
-        # 同じ機器で動く別のサービスのページ。
-        "http://192.168.1.10:3000",
+        ("192.168.1.10:8000", "http://attacker.example"),
+        # Host で始まる名前のサイト。
+        ("192.168.1.10", "http://192.168.1.10.attacker.example"),
+        # 同じ機器で動く別のサービスのページ。80 番の port は Host にも Origin にも付かない。
+        ("192.168.1.10:8000", "http://192.168.1.10"),
+        ("192.168.1.10", "http://192.168.1.10:3000"),
         # sandbox 付きの iframe など、origin を持たないページ。
-        "null",
+        ("192.168.1.10:8000", "null"),
     ],
 )
-def test_page_on_another_origin_cannot_operate(stack: Stack, *, origin: str) -> None:
+def test_page_on_another_origin_cannot_operate(
+    stack: Stack, *, host: str, origin: str
+) -> None:
     stack.device.reset()
 
     # 本文の無い POST は preflight を経ないので、ブラウザは別のサイトのページからも送る。
-    response = stack.api.post(
-        "/api/stop", headers={"Host": "192.168.1.10:8000", "Origin": origin}
-    )
+    response = stack.api.post("/api/stop", headers={"Host": host, "Origin": origin})
 
     assert response.status_code == 403
     assert stack.device.soap_calls == []
 
 
-# TLS を終端する reverse proxy の後ろでは、ページの origin だけが https になる。
-@pytest.mark.parametrize("scheme", ["http", "https"])
-def test_page_on_the_same_origin_can_operate(stack: Stack, *, scheme: str) -> None:
+@pytest.mark.parametrize(
+    ("host", "origin"),
+    [
+        ("192.168.1.10:8000", "http://192.168.1.10:8000"),
+        # TLS を終端する reverse proxy の後ろでは、ページの origin だけが https になる。
+        ("192.168.1.10", "https://192.168.1.10"),
+    ],
+)
+def test_page_on_the_same_origin_can_operate(
+    stack: Stack, *, host: str, origin: str
+) -> None:
     stack.device.reset()
-    host = "192.168.1.10:8000"
 
-    response = stack.api.post(
-        "/api/stop", headers={"Host": host, "Origin": f"{scheme}://{host}"}
-    )
+    response = stack.api.post("/api/stop", headers={"Host": host, "Origin": origin})
 
     assert response.status_code == 200
     assert stack.device.actions == ["Stop"]
