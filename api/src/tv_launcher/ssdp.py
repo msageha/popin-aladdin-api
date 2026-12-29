@@ -89,7 +89,13 @@ def _respond(sock: socket.socket, *, st: str, address: tuple[str, int]) -> None:
 
 
 def serve_forever() -> None:
-    """告知と検索への応答を続け、抜けるとき (SystemExit 等) に告知を取り消す。"""
+    """
+    告知と検索への応答を続け、抜けるとき (SystemExit 等) に告知を取り消す。
+
+    Raises:
+        OSError: host_ip の interface で待ち受けられないか、告知を送れないとき。送れないまま続けると、
+            interface が作り直されたときに multicast の group への参加が失われ、検索が届かないまま動き続ける。
+    """
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     # ホストのほかの SSDP の待ち受けと同じポートを共有する
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -104,13 +110,13 @@ def serve_forever() -> None:
     # 送る時刻・ST・宛先の順の、保留中の応答
     pending: list[tuple[float, str, tuple[str, int]]] = []
     try:
-        # 告知の有効期限 (max-age) が切れる前に告知し直す
+        # 1 回届かなくても有効期限 (max-age) が切れる前に次が届くよう、その半分より短い間隔で告知し直す
         next_notify = time.monotonic()
         while True:
             now = time.monotonic()
             if now >= next_notify:
                 _notify(sock, nts="ssdp:alive")
-                next_notify = now + _MAX_AGE / 2
+                next_notify = now + _MAX_AGE / 3
             while pending and pending[0][0] <= now:
                 _, st, address = heapq.heappop(pending)
                 try:
@@ -133,4 +139,8 @@ def serve_forever() -> None:
                 delay = random.uniform(0, mx)  # noqa: S311 - 応答の時刻を散らすだけで、予測されても害が無い
                 heapq.heappush(pending, (time.monotonic() + delay, st, address))
     finally:
-        _notify(sock, nts="ssdp:byebye")
+        try:
+            _notify(sock, nts="ssdp:byebye")
+        except OSError as error:
+            # 終了の理由をこの失敗で置き換えない。取り消せなかった告知も、有効期限 (max-age) が切れれば消える
+            _logger.warning("withdrawing the SSDP announcement failed: %r", error)

@@ -433,6 +433,14 @@ class FakeAladdin:
             is_marker=lambda command, token: command == token,
         )
 
+    def wait_for_frames(self, *, count: int) -> None:
+        """TCP のフレームが count 個届くまで待つ。"""
+        self._wait_for(lambda: self._frames, count=count)
+
+    def wait_for_commands(self, *, count: int) -> None:
+        """JSON コマンドが count 個届くまで待つ。"""
+        self._wait_for(lambda: self._commands, count=count)
+
     def wait_for_keys(self, *, count: int) -> None:
         """キー入力のデータグラムが count 個届くまで待つ。"""
         self._wait_for(lambda: self._keys, count=count)
@@ -816,13 +824,87 @@ _STARTED_RE = re.compile(r"Uvicorn running on (http://\S+)")
 
 def _isolated_env(settings: Mapping[str, str]) -> dict[str, str]:
     """
-    API サーバーに渡す環境変数。実行環境からは coverage の計測に使う変数だけを引き継ぐ。
+    起動するサーバーに渡す環境変数。実行環境からは coverage の計測に使う変数だけを引き継ぐ。
 
     settings は名前の大小文字を区別せずに読み、mise の [env] は実機の POPIN_ALADDIN_HOST を渡すので、
     実行環境の変数が残ると実機に接続しうる。
     """
     env = {k: v for k, v in os.environ.items() if k.startswith("COVERAGE_")}
     return env | dict(settings)
+
+
+class Server:
+    """subprocess として起動したサーバー。"""
+
+    def __init__(
+        self, process: subprocess.Popen[bytes], *, exit_codes: Collection[int]
+    ) -> None:
+        self._process = process
+        self._exit_codes = exit_codes
+
+    def wait_until_started[T](self, probe: Callable[[], T | None]) -> T:
+        """probe が None でない値を返すまで待って、その値を返す。起動できなければ失敗にする。"""
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if (value := probe()) is not None:
+                return value
+            if self._process.poll() is not None:
+                raise RuntimeError("the server exited during startup")
+            time.sleep(0.01)
+        raise RuntimeError("the server did not start in time")
+
+    def wait(self) -> int:
+        """サーバーが自分で終了するまで待って、終了コードを返す。"""
+        return self._process.wait(timeout=10)
+
+    def stop(self) -> None:
+        """SIGTERM で終了させ、終了処理と coverage の保存を通す。途中で落ちていたら失敗にする。"""
+        if self._process.poll() is not None:
+            raise RuntimeError("the server exited during the tests")
+        self._process.terminate()
+        try:
+            returncode = self._process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self._process.kill()
+            self._process.wait()
+            returncode = None
+        if returncode not in self._exit_codes:
+            raise RuntimeError(f"the server did not stop cleanly ({returncode})")
+
+
+@contextmanager
+def run_server(
+    command: list[str],
+    *,
+    settings: Mapping[str, str],
+    log_path: Path,
+    exit_codes: Collection[int] = (0,),
+) -> Generator[Server]:
+    """
+    command を subprocess として起動し、抜けるときに終了させる。起動が済むまで待つのは呼び出し側。
+
+    settings は環境変数で、exit_codes は SIGTERM で正常に終了したとみなす終了コード。
+    """
+    with log_path.open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(  # noqa: S603 - 引数は固定値と sys.executable だけ
+            command,
+            cwd=_PROJECT_ROOT,
+            env=_isolated_env(settings),
+            stdout=subprocess.DEVNULL,
+            stderr=log,
+        )
+    server = Server(process, exit_codes=exit_codes)
+    try:
+        yield server
+        # 呼び出し側が stop か wait で終了を確かめていれば、止め直さない。
+        if process.returncode is None:
+            server.stop()
+    except BaseException as error:
+        # 元の失敗を停止の失敗で置き換えないよう、終了のしかたは確かめずに止め、サーバーのログを添える。
+        process.kill()
+        process.wait()
+        error.add_note(f"server log:\n{log_path.read_text(encoding='utf-8')}")
+        raise
 
 
 @contextmanager
@@ -832,27 +914,19 @@ def run_api(settings: Mapping[str, str], *, log_path: Path) -> Generator[httpx.C
 
     settings は API サーバーの環境変数で、通常は `FakeAladdin.api_env` の値。
     """
-    with log_path.open("w", encoding="utf-8") as log:
-        process = subprocess.Popen(  # noqa: S603 - 引数は固定値と sys.executable だけ
-            API_COMMAND,
-            cwd=_PROJECT_ROOT,
-            env=_isolated_env(settings),
-            stdout=subprocess.DEVNULL,
-            stderr=log,
+    with run_server(
+        API_COMMAND,
+        settings=settings,
+        log_path=log_path,
+        # uvicorn は終了処理の後に SIGTERM を投げ直して終わる。
+        exit_codes=(0, -signal.SIGTERM),
+    ) as server:
+        started = server.wait_until_started(
+            lambda: _STARTED_RE.search(log_path.read_text(encoding="utf-8"))
         )
-    try:
-        url = _wait_until_started(process, log_path=log_path)
-    except BaseException:
-        # 起動の失敗に加え、待機中の中断 (Ctrl-C 等) でもサーバーを残さない。
-        process.kill()
-        process.wait()
-        raise
-    try:
         # 実行環境の HTTP_PROXY などを使わず、loopback の API サーバーへ直接つなぐ。
-        with httpx.Client(base_url=url, trust_env=False, timeout=30) as api:
+        with httpx.Client(base_url=started[1], trust_env=False, timeout=30) as api:
             yield api
-    finally:
-        _stop(process, log_path=log_path)
 
 
 @contextmanager
@@ -865,38 +939,3 @@ def serve_stack(
         run_api(fake.api_env(), log_path=log_path) as api,
     ):
         yield Stack(fake, api)
-
-
-def _stop(process: subprocess.Popen[bytes], *, log_path: Path) -> None:
-    """SIGTERM で終了させ、lifespan の終了処理と coverage の保存を通す。途中で落ちていたら失敗にする。"""
-    if process.poll() is not None:
-        raise RuntimeError(
-            f"API server exited during the tests:\n{log_path.read_text(encoding='utf-8')}"
-        )
-    process.terminate()
-    try:
-        returncode = process.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
-        returncode = None
-    # uvicorn は終了処理の後に SIGTERM を投げ直して終わる。
-    if returncode not in {0, -signal.SIGTERM}:
-        raise RuntimeError(
-            f"API server did not stop cleanly ({returncode}):\n"
-            f"{log_path.read_text(encoding='utf-8')}"
-        )
-
-
-def _wait_until_started(process: subprocess.Popen[bytes], *, log_path: Path) -> str:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        output = log_path.read_text(encoding="utf-8")
-        if match := _STARTED_RE.search(output):
-            return str(match.group(1))
-        if process.poll() is not None:
-            raise RuntimeError(f"API server exited during startup:\n{output}")
-        time.sleep(0.01)
-    raise RuntimeError(
-        f"API server did not start in time:\n{log_path.read_text(encoding='utf-8')}"
-    )
