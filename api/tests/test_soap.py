@@ -140,7 +140,7 @@ def test_string_arguments_reach_device_unchanged(
 @given(value=xml_forbidden_text)
 @example(value="\x00")
 @example(value="a\x1fb")
-@example(value="￿")
+@example(value="\uffff")
 def test_string_argument_with_character_xml_forbids_is_422_and_not_sent(
     *, stack: Stack, value: str
 ) -> None:
